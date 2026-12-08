@@ -1,6 +1,11 @@
 # Validation
 
-Verified baseline: OpenCode 2.3.0, OpenTUI 0.8.4, Solid 1.9.17, Bun 1.4.3, Windows x64. Run tests from `packages/occo`.
+Verified baselines:
+
+- Windows x64: OpenCode 2.3.0, OpenTUI 0.8.4, Solid 1.9.17, Bun 1.4.3.
+- Ubuntu 24.04 Linux x64: OpenCode 2.4.4, OpenTUI 0.8.4, Solid 1.9.17, Bun 1.4.5.
+
+Run tests from `packages/occo`.
 
 ## Unit and native-editor tests
 
@@ -21,12 +26,19 @@ The tests exercise the search implementation and real OpenTUI text editors:
 
 Search benchmarks use 1,000 fragments (200,000 UTF-8 bytes) and 10,000 fragments (2,000,000 bytes). After 30 warm-up queries, each measures 100 queries and checks p95 against budgets of 20ms and 100ms respectively. Extraction, index preparation, and query p95 are printed separately with the runtime; timings depend on the machine.
 
-Measured on the baseline above on 2026-11-15:
+Measured on Windows x64 (Bun 1.4.3) on 2026-11-15:
 
 | Fragments | Extraction | Index preparation | Query p95 | Query budget |
 | --- | --- | --- | --- | --- |
 | 1,000 | 12.74 ms | 38.58 ms | 0.61 ms | 20 ms |
 | 10,000 | 111.77 ms | 347.19 ms | 10.62 ms | 100 ms |
+
+Measured on Ubuntu 24.04 Linux x64 (Bun 1.4.5) on 2026-12-08:
+
+| Fragments | Extraction | Index preparation | Query p95 | Query budget |
+| --- | --- | --- | --- | --- |
+| 1,000 | 11.77 ms | 28.47 ms | 0.41 ms | 20 ms |
+| 10,000 | 109.91 ms | 262.36 ms | 7.59 ms | 100 ms |
 
 ## Official-host integration
 
@@ -54,7 +66,7 @@ Run `node script/integration.cjs --ui` after building the integration observer f
 
 Run `node script/integration.cjs --multiline` for mixed-height suggestions, timestamps, first-two/last-row folding, clicks on both side markers and on continuation text, full insertion and width/height changes. It checks default dark/light, Dracula and a real custom theme with identical ordinary surfaces, without rebuilding the menu's search state. Its isolated evidence is written under `tmp/occo-multiline-integration`.
 
-`bun run screenshots` captures four documented scenes at Windows Terminal's default startup size, without resizing, maximizing or copying another window's geometry. It records the actual rows, columns, pixel dimensions, font, DPI and character dimensions; the layout stays fixed throughout the run. Concise examples keep three candidates visible: conversation tables retain all three source suggestions; saved prompts show one-, two- and folded three-row previews above an unchanged draft. Source isolation and insertion without sending are checked for both languages. The same run also captures mixed-height suggestions in four theme configurations, plus library, preview, edit and validation-error screens. Additional UI captures stay in the diagnostic directory printed by the harness.
+`bun run screenshots` captures four documented scenes at the terminal's default startup size (Windows Terminal on Windows, or an isolated WezTerm window on Linux X11), without resizing, maximizing or copying another window's geometry. It records the actual rows, columns, pixel dimensions, DPI and character dimensions; the layout stays fixed throughout the run. Concise examples keep three candidates visible: conversation tables retain all three source suggestions; saved prompts show one-, two- and folded three-row previews above an unchanged draft. Source isolation and insertion without sending are checked for both languages. The same run also captures mixed-height suggestions in four theme configurations, plus library, preview, edit and validation-error screens. Additional UI captures stay in the diagnostic directory printed by the harness.
 
 Framed images preserve every source pixel, use the expected canvas dimensions, and have a fading two-layer shadow with fully transparent outer edges. Check the frame at full size and 900px width on light and dark backgrounds.
 
@@ -62,6 +74,6 @@ To exercise the packaged plugin after the integration suite, extract the current
 
 ## Manual checks and platform limits
 
-Physical IME composition in Windows Terminal remains a manual check: compose Chinese text, cancel or commit it, and verify that candidate selection does not accept an occo suggestion or send the draft. Unicode insertion and bracketed-paste tests do not exercise a physical IME.
+Physical IME composition (Windows Terminal on Windows; IBus/Fcitx5 on Linux) remains a manual check: compose Chinese text, cancel or commit it, and verify that candidate selection does not accept an occo suggestion or send the draft. Unicode insertion and bracketed-paste tests do not exercise a physical IME.
 
-Check mouse selection and text contrast with the terminal/font settings used for a release. Linux and macOS behavior has not been validated.
+Check mouse selection and text contrast with the terminal/font settings used for a release. Automated unit, host-integration, packaging, and X11 screenshot checks have been validated on Ubuntu 24.04 Linux x64 in addition to Windows x64; macOS behavior has not been validated.

@@ -58,26 +58,26 @@ The archives in `artifacts/` are local validation copies; npm receives a fresh p
 
 ## Refresh the README screenshots
 
-On Windows, with Windows Terminal and its PowerShell profile available, and official OpenCode 2.3.0 on PATH (or its executable path in `OPENCODE_BIN`), run from `packages/occo`:
+On Windows (with Windows Terminal and its PowerShell profile) or Linux on X11 (with WezTerm, `xwininfo`, and `xwd`), with official OpenCode 2.3.0+ on PATH (or its executable path in `OPENCODE_BIN`), run from `packages/occo`:
 
-```powershell
+```sh
 bun run screenshots
 ```
 
-The command opens a separate Windows Terminal window with `pwsh.exe`. It uses the `PowerShell` profile by default; set `OCCO_TERMINAL_PROFILE` to use another profile. The window keeps its default startup size, font and zoom; the script does not resize, maximize or position it, and needs no reference window. It records the actual viewport and pixel dimensions. Subsequent inputs and captures must match that recorded layout, so all scenes in one run use the same size. A mismatch stops capture rather than resizing the image.
+On Windows, the command opens a separate Windows Terminal window with `pwsh.exe` using the `PowerShell` profile by default (override with `OCCO_TERMINAL_PROFILE`). On Linux, it launches an isolated WezTerm process (`OCCO_WEZTERM_BIN` to override) with a unique X11 `WM_CLASS`, disables the tab bar, sends input directly to that pane via `wezterm cli send-text`, and captures the X11 client window content via `xwd`. On both platforms, the window keeps its default startup size, font and zoom; the script does not resize, maximize or position it, and needs no reference window. It records the actual viewport and pixel dimensions, and stops if layout metrics drift between scenes.
 
-Keep the demonstration window in the foreground while the command types into it. Windows native window capture reads the complete terminal content even when the taskbar overlaps the window. Only native window chrome, such as the title bar, is excluded. PNG files retain the original pixel dimensions. Text is not redrawn, and the OpenCode layout is not cropped or rearranged.
+On Windows, keep the demonstration window in the foreground while the command types into it. Only native window chrome, such as the title bar, is excluded. PNG files retain the original pixel dimensions and DPI metadata. Text is not redrawn, and the OpenCode layout is not cropped or rearranged.
 
-Each run uses a fresh configuration and data directory under `tmp/occo-readme-*`. It creates English and Chinese examples with three suggestions each: regression tests from a conversation table, and saved prompts with one-, two- and folded three-row previews. It checks source visibility, automatic menu opening and insertion without sending, then copies the four images to both documentation directories. It types only into its own window and does not press F12 or change the clipboard. The window closes when the run ends. Normal host tests keep their existing fixtures and directories.
+Each run uses a fresh configuration and data directory under `tmp/occo-readme-*`. It creates English and Chinese examples with three suggestions each: regression tests from a conversation table, and saved prompts with one-, two- and folded three-row previews. It checks source visibility, automatic menu opening and insertion without sending, then copies the four images to both documentation directories (pass `--no-copy` to `node script/integration.cjs --screenshots --no-copy` to inspect captures without overwriting `docs/`). It does not press F12 or change the clipboard, and closes the demonstration window when the run ends. Normal host tests keep their existing fixtures and directories.
 
 Review all four images before packaging, including the full interface and any visible paths. Runtime files and window measurements stay in the temporary directory.
 
 ### Frame the existing captures
 
-`bun run screenshots` also creates framed display copies. To refresh only the frames without opening a terminal, run `bun run screenshots:frame` from `packages/occo`.
+`bun run screenshots` also creates framed display copies. To refresh only the frames without opening a terminal (cross-platform), run `bun run screenshots:frame` from `packages/occo`.
 
 The frame uses an 80px transparent margin, 10px padding, a 24px corner radius and a `#15181D` shell. A 2px white outline at 15% opacity and a 1px black inner line at 30% opacity define its edges. Two black shadows provide depth: a 16% ambient shadow offset 16px down with three 14px-radius box-blur passes, and a 12% contact shadow offset 4px down with three 3px-radius passes. Each pass blurs both axes. All measurements refer to the original image pixels.
 
-The generator copies the original screenshot at its native size without clipping its corners. It checks every decoded pixel in the copied region, shadow falloff and transparent canvas edges. Review the results on light and dark backgrounds at full size and around 900px display width. To check existing display copies without rewriting them, run `powershell -NoProfile -File script/frame-screenshots.ps1 -CheckOnly`.
+The generator copies the original screenshot at its native size without clipping its corners. It checks every decoded pixel in the copied region, shadow falloff and transparent canvas edges. Review the results on light and dark backgrounds at full size and around 900px display width. To check existing display copies without rewriting them, run `bun script/frame-screenshots.ts --check`.
 
 README images use the `*-framed.png` files and link to the original PNGs. Keep both versions in the source and installable archives.

@@ -5,6 +5,7 @@ const assert = require("node:assert/strict")
 const { execFileSync } = require("node:child_process")
 const pty = require("@lydell/node-pty")
 const screenshots = process.argv.includes("--screenshots")
+const copyDocs = !process.argv.includes("--no-copy")
 fs.mkdirSync(path.resolve("../../tmp"), { recursive: true })
 const root = screenshots
   ? fs.mkdtempSync(path.resolve("../../tmp/occo-readme-"))
@@ -194,11 +195,19 @@ if (screenshots) {
   )
 }
 function terminal(action, ...args) {
-  return execFileSync(
-    "powershell.exe",
-    ["-NoProfile", "-File", path.resolve("script/capture-terminal.ps1"), "-Action", action, "-StateDir", root, ...args],
-    { encoding: "utf8", windowsHide: true },
-  )
+  if (process.platform === "win32")
+    return execFileSync(
+      "powershell.exe",
+      ["-NoProfile", "-File", path.resolve("script/capture-terminal.ps1"), "-Action", action, "-StateDir", root, ...args],
+      { encoding: "utf8", windowsHide: true },
+    )
+  if (process.platform === "linux")
+    return execFileSync(
+      process.env.BUN_BIN || "bun",
+      [path.resolve("script/capture-terminal.ts"), "--action", action, "--state-dir", root, ...args],
+      { encoding: "utf8" },
+    )
+  throw new Error(`Screenshot capture is not supported on ${process.platform}.`)
 }
 const child = screenshots
   ? {
@@ -355,7 +364,13 @@ const historyFixture = {
   historySize: 240,
 }
 async function main() {
-  if (screenshots) console.log(terminal("launch", "-Profile", process.env.OCCO_TERMINAL_PROFILE || "PowerShell").trim())
+  if (screenshots)
+    console.log(
+      terminal(
+        "launch",
+        ...(process.platform === "win32" ? ["-Profile", process.env.OCCO_TERMINAL_PROFILE || "PowerShell"] : []),
+      ).trim(),
+    )
   await sleep(5000)
   if (process.argv.includes("--history")) {
     await command("session")
@@ -549,9 +564,11 @@ async function main() {
         2,
       ),
     )
-    for (const name of ["conversation-en", "conversation-zh", "library-en", "library-zh"]) {
-      for (const directory of ["../../docs", "docs"])
-        fs.copyFileSync(path.join(root, `${name}.png`), path.resolve(directory, `${name}.png`))
+    if (copyDocs) {
+      for (const name of ["conversation-en", "conversation-zh", "library-en", "library-zh"]) {
+        for (const directory of ["../../docs", "docs"])
+          fs.copyFileSync(path.join(root, `${name}.png`), path.resolve(directory, `${name}.png`))
+      }
     }
     console.log(`Native captures saved under ${path.relative(path.resolve("../.."), root)}.`)
     console.log(

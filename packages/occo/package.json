@@ -46,7 +46,7 @@
     "screenshots": "bun run build && bun script/build.ts --integration && node script/integration.cjs --screenshots && bun run screenshots:frame",
     "pack": "bun run build && bun pm pack --destination ../../artifacts",
     "release:source": "bun script/release.ts",
-    "screenshots:frame": "powershell -NoProfile -File script/frame-screenshots.ps1"
+    "screenshots:frame": "bun script/frame-screenshots.ts"
   },
   "dependencies": {
     "entities": "6.0.1",
