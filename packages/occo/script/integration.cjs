@@ -198,7 +198,16 @@ function terminal(action, ...args) {
   if (process.platform === "win32")
     return execFileSync(
       "powershell.exe",
-      ["-NoProfile", "-File", path.resolve("script/capture-terminal.ps1"), "-Action", action, "-StateDir", root, ...args],
+      [
+        "-NoProfile",
+        "-File",
+        path.resolve("script/capture-terminal.ps1"),
+        "-Action",
+        action,
+        "-StateDir",
+        root,
+        ...args,
+      ],
       { encoding: "utf8", windowsHide: true },
     )
   if (process.platform === "linux")
@@ -264,7 +273,7 @@ async function capture(name) {
     for (const row of menu.rows.filter((row) => row.cells.length >= 2)) {
       const [icon, body] = row.cells
       assert.equal(icon.width, 2, "Source emoji keeps its two-column slot")
-      assert.equal(icon.x, row.x + 1, "Emoji directly follows the left marker")
+      assert.equal(icon.x, row.x + 2, "Emoji leaves one column between the rail and itself")
       assert.equal(body.x, icon.x + 3, "Body leaves one separating column after the emoji")
       assert.equal(icon.y, body.y, "Source emoji and body share a baseline")
       assert.ok(row.height >= 1 && row.height <= 3)
@@ -292,51 +301,43 @@ function assertSuggestionColors(capture, selected = 0) {
     assert.ok(span, `Missing rendered cell at ${x},${y}`)
     return span
   }
-  const background = capture.theme.background
-  const lightness = (Math.max(...background.slice(0, 3)) + Math.min(...background.slice(0, 3))) / 510
-  const alternateLightness = Math.max(0, Math.min(1, lightness + (capture.theme.mode === "dark" ? 0.08 : -0.08)))
-  menu.rows
-    .filter((row) => row.cells.length >= 2)
-    .forEach((row, index) => {
-      for (let line = 0; line < row.height; line++) {
-        const span = cell(row.cells[1].x, row.y + line)
-        const position = Number(row.id.split(".").at(-1))
-        if (index !== selected && position % 2) {
-          const actual = (Math.max(...span.bg.slice(0, 3)) + Math.min(...span.bg.slice(0, 3))) / 510
-          assert.ok(
-            Math.abs(actual - alternateLightness) <= 1 / 255,
-            "Stripe HSL lightness follows the host theme mode",
-          )
-          assert.equal(span.bg[3], background[3])
-          assert.notDeepEqual(span.bg, background)
-        }
-        if (index === selected || !(position % 2))
-          assert.deepEqual(span.bg, index === selected ? capture.theme.selectedBackground : background)
-        if (index === selected) assert.deepEqual(span.fg, capture.theme.selectedText)
-        assert.notDeepEqual(span.fg, span.bg, "Menu text remains visible")
-        for (const x of [menu.x, menu.x + menu.width - 1]) {
-          assert.deepEqual(cell(x, row.y + line).bg, background, "Both rails always use background A")
-          assert.deepEqual(cell(x, row.y + line).fg, capture.theme.border)
-        }
-      }
-    })
+  const theme = capture.theme
+  const lightness = (color) => (Math.max(...color.slice(0, 3)) + Math.min(...color.slice(0, 3))) / 510
+  const lift = theme.mode === "dark" ? 1 : -1
+  assert.ok(
+    lift * (lightness(theme.surface) - lightness(theme.background)) > 0.03,
+    "The menu surface lifts off the dialog base",
+  )
+  assert.ok(
+    lift * (lightness(theme.stripe) - lightness(theme.surface)) > 0.03,
+    "Stripes stay distinct from the surface",
+  )
+  assert.notDeepEqual(theme.selected, theme.stripe, "The selection never matches a stripe")
   const rows = capture.frame.split("\n")
-  const listHeight = menu.rows.reduce((sum, row) => sum + row.height, 0)
+  const candidates = menu.rows.filter((row) => row.cells.length >= 2)
+  const tone = (index, position) => (index === selected ? theme.selected : position % 2 ? theme.stripe : theme.surface)
+  candidates.forEach((row, index) => {
+    const position = Number(row.id.split(".").at(-1))
+    for (let line = 0; line < row.height; line++) {
+      const span = cell(row.cells[1].x, row.y + line)
+      assert.deepEqual(span.bg, tone(index, position), "Rows use the surface, stripe or tinted selection")
+      assert.notDeepEqual(span.fg, span.bg, "Menu text remains visible")
+      for (const x of [menu.x, menu.x + menu.width - 1])
+        assert.deepEqual(cell(x, row.y + line).bg, span.bg, "Row padding shares the row background")
+      assert.deepEqual(
+        cell(menu.x, row.y + line).fg,
+        index === selected ? theme.accent : theme.rail,
+        "The rail takes the focus color only beside the selection",
+      )
+    }
+  })
   assert.equal(
     rows
-      .slice(menu.y, menu.y + listHeight)
+      .slice(menu.y, menu.y + menu.height)
       .map((line) => line[menu.x])
       .join(""),
-    !listHeight ? "" : listHeight === 1 ? "-" : `┌${"│".repeat(listHeight - 2)}└`,
-    "The left marker closes around all visible previews, excluding filler and footer",
-  )
-  assert.equal(
-    rows
-      .slice(menu.y, menu.y + listHeight)
-      .map((line) => line.trimEnd().at(-1))
-      .join(""),
-    !listHeight ? "" : listHeight === 1 ? "-" : `┐${"│".repeat(listHeight - 2)}┘`,
-    "The right marker mirrors the left marker",
+    "┃".repeat(menu.height),
+    "The rail runs unbroken from the first row to the footer",
   )
   for (const [index, row] of menu.rows.entries()) {
     if (index) {
@@ -345,18 +346,16 @@ function assertSuggestionColors(capture, selected = 0) {
     }
   }
   const last = menu.rows.at(-1)
-  for (let y = last ? last.y + last.height : menu.y; y < menu.y + menu.height; y++) {
-    assert.equal(rows[y][menu.x], " ", "Empty state and viewport filler have no candidate marker")
-    assert.doesNotMatch(rows[y], /[┌┐│└┘]/, "Status, filler and footer rows have no edge decorations")
-  }
-  assert.deepEqual(cell(menu.x + 1, menu.y + menu.height - 1).bg, capture.theme.footerBackground)
+  for (let y = last ? last.y + last.height : menu.y; y < menu.y + menu.height - 1; y++)
+    assert.deepEqual(cell(menu.x + 2, y).bg, theme.surface, "Empty state and viewport filler use the menu surface")
+  assert.deepEqual(cell(menu.x + 1, menu.y + menu.height - 1).bg, theme.footerBackground)
   for (const [index, item] of menu.footer.entries()) {
     assert.equal(item.height, 1)
     assert.ok(item.x + item.width <= menu.x + menu.width - 1)
     if (index) assert.ok(item.x >= menu.footer[index - 1].x + menu.footer[index - 1].width + 2)
     if (item.id === "occo.footer.state") assert.equal(item.x + item.width, menu.x + menu.width - 2)
   }
-  return background
+  return theme.surface
 }
 const historyFixture = {
   question: "Originalrequest: check duplicate submissions.",
@@ -678,7 +677,7 @@ async function main() {
       child.resize(40, rows)
       const low = await capture(`multiline-low-height-${rows}`)
       assert.equal(low.layout.find((menu) => menu.visible).rows[0].height, rows - 8)
-      assert.match(low.frame, /Enter/)
+      assert.match(low.frame, /enter/)
       assertSuggestionColors(low)
     }
     child.write("\r")
@@ -716,7 +715,7 @@ async function main() {
     child.write("\x05")
     await capture("ui-edit-start")
     child.write("\x1b")
-    assert.match((await capture("ui-edit-cancel-preview")).frame, /Ctrl\+E Edit/)
+    assert.match((await capture("ui-edit-cancel-preview")).frame, /Edit ctrl\+e/)
     child.write("\x1b")
     await capture("ui-return-list")
     child.write("\r")
@@ -741,19 +740,21 @@ async function main() {
     ]) {
       child.resize(...size)
       await command("dispatch", { id: "occo.library" })
-      await capture(`ui-library-${size[0]}`)
+      const list = await capture(`ui-library-${size[0]}`)
+      if (size[0] === 100)
+        assert.match(list.frame, /New ctrl\+a.*Delete ctrl\+d.*Insert ctrl\+r/, "Library actions share one footer row")
       child.write("\r")
       const body = await capture(`ui-preview-${size[0]}`)
-      assert.match(body.frame, /Ctrl\+R Insert/)
-      assert.match(body.frame, /Esc Back/)
+      assert.match(body.frame, /Insert ctrl\+r/)
+      assert.match(body.frame, /Back esc/)
       child.write("\x05")
       await capture(`ui-edit-${size[0]}`)
       await command("selectAll")
       child.write("\x7f\x13")
       const error = await capture(`ui-error-${size[0]}`)
       assert.match(error.frame, /Enter some prompt/)
-      assert.match(error.frame, /Ctrl\+S Save/)
-      assert.match(error.frame, /Esc Cancel/)
+      assert.match(error.frame, /Save ctrl\+s/)
+      assert.match(error.frame, /Cancel esc/)
       child.write("Revised prompt")
       child.write("\x13")
       await capture(`ui-saved-${size[0]}`)
@@ -771,7 +772,7 @@ async function main() {
     child.write(" local\x13")
     const conflict = await capture("ui-conflict-40")
     assert.match(conflict.frame, /another\s+terminal/)
-    assert.match(conflict.frame, /Ctrl\+O Save as new/)
+    assert.match(conflict.frame, /Save as new ctrl\+o/)
     child.write("\x0f")
     assert.match((await capture("ui-conflict-saved-as-new")).frame, /local/)
     child.write("\x1b")
@@ -888,7 +889,7 @@ async function main() {
     child.write("\x1b[24~")
     assert.match((await capture("direct-package-suggestions")).frame, /↑↓ Select/)
     child.write("\x1b[B")
-    assert.match((await capture("direct-package-suggestions-selected")).frame, /Enter Insert/)
+    assert.match((await capture("direct-package-suggestions-selected")).frame, /enter Insert/)
     child.write("\x1b")
     await sleep(150)
     await command("selectAll")
@@ -976,7 +977,7 @@ async function main() {
   const anchor = preview.editors.find((editor) => editor.focused).ancestors[2]
   assert.equal(preview.layout[0].x, anchor.x)
   assert.equal(preview.layout[0].width, anchor.width)
-  assert.equal(preview.layout[0].rows[0].cells[0].x, anchor.x + 1)
+  assert.equal(preview.layout[0].rows[0].cells[0].x, anchor.x + 2)
   assert.equal(preview.layout[0].y + preview.layout[0].height, anchor.y)
   assert.match(preview.frame, /┃  rev/)
   const darkBackground = assertSuggestionColors(preview, -1)
@@ -1008,7 +1009,7 @@ async function main() {
   assert.ok(row >= 0)
   const column = rows[row].indexOf("Review the changes") + 1
   child.write(`\x1b[<0;${column};${row + 1}M\x1b[<0;${column};${row + 1}m`)
-  assert.match((await capture("selecting")).frame, /Enter Insert/)
+  assert.match((await capture("selecting")).frame, /enter Insert/)
   assert.equal((await command("inspect")).editors.find((editor) => editor.focused).text, "rev")
   child.write("\r")
   assert.equal(
@@ -1221,7 +1222,7 @@ async function main() {
   child.write("\x1b[24~")
   assert.match((await capture("phrase-right-tail")).frame, /↑↓ Select/)
   child.write("\x1b[B")
-  assert.match((await capture("phrase-right-tail-selected")).frame, /Enter Insert/)
+  assert.match((await capture("phrase-right-tail-selected")).frame, /enter Insert/)
   child.write("\r")
   assert.equal(
     (await capture("phrase-right-tail-inserted")).editors.find((editor) => editor.focused).text,

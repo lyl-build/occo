@@ -19,13 +19,11 @@ export function suggestions(
     const dialog = context.theme.surface("dialog")
     const footer = context.theme.surface("dialog.footer")
     return {
-      background: dialog.background.base,
-      alternate: alternateBackground(dialog.background.base, context.themeMode),
+      ...suggestionPalette(dialog.background.base, dialog.text.formfield.focused, context.themeMode),
       text: dialog.text.base,
       muted: dialog.text.muted,
-      border: dialog.border.base,
-      selectedBackground: dialog.background.action.primary.focused,
-      selectedText: dialog.text.action.primary.focused,
+      selectedMuted: blend(dialog.text.muted, dialog.text.base, 0.5),
+      accent: dialog.text.formfield.focused,
       footerBackground: footer.background.base,
       footerText: footer.text.base,
       footerMuted: footer.text.muted,
@@ -51,6 +49,7 @@ export function suggestions(
   let layoutKey = ""
   let timeColumns = 0
   let now = new Date()
+  let railID = 0
   const layouts = new Map<number, StyledText[]>()
 
   function close(dismissed = false) {
@@ -66,14 +65,13 @@ export function suggestions(
     const anchor = composer.anchor()
     if (!anchor || anchor.y < 2) return close()
     popup.getChildren().forEach((child) => child.destroyRecursively())
-    popup.backgroundColor = colors().background
+    popup.backgroundColor = colors().surface
     const width = Math.max(1, Math.min(anchor.width, context.renderer.width - anchor.x))
     popup.width = width
     popup.left = Math.max(0, anchor.x)
-    const padding = context.renderer.width < 44 ? 1 : 2
     const budget = Math.min(8, anchor.y - 1)
-    // Reserve the left marker, two emoji columns, one separating space and the existing right padding.
-    const contentWidth = width - 1 - 3 - 2
+    // Reserve the rail, its gap, two emoji columns, one separating space and the right padding.
+    const contentWidth = width - 2 - 3 - 2
     const clockWidth = Math.max(0, Math.min(timeColumns, contentWidth - 1 - 12))
     const bodyWidth = Math.max(1, contentWidth - (clockWidth ? clockWidth + 1 : 0))
     const key = `${bodyWidth}:${budget}`
@@ -82,19 +80,26 @@ export function suggestions(
     const lines = (index: number) => {
       const cached = layouts.get(index)
       if (cached) return cached
-      const value = preview(results[index], bodyWidth, Math.min(3, budget))
+      const value = preview(results[index], bodyWidth, Math.min(3, budget), {
+        muted: colors().muted,
+        highlight: colors().highlight,
+      })
       layouts.set(index, value)
       return value
     }
     const view = suggestionWindow(results.length, selected, first, budget, (index) => lines(index).length)
     first = view.start
+    const background = (position: number) =>
+      selected === position ? colors().selected : position % 2 ? colors().stripe : colors().surface
     if (!results.length) {
       const empty = new BoxRenderable(context.renderer, {
         height: 1,
         flexShrink: 0,
-        paddingLeft: padding,
+        paddingLeft: 2,
         paddingRight: 1,
+        backgroundColor: colors().surface,
       })
+      empty.add(rail(1, colors().rail))
       empty.add(
         new TextRenderable(context.renderer, {
           content: history.status() === "ready" ? copy.empty : copy.noSuggestions,
@@ -108,19 +113,20 @@ export function suggestions(
     results.slice(view.start, view.end).forEach((item, index) => {
       const position = view.start + index
       const highlighted = selected === position
-      const content = lines(position)
+      const content = highlighted
+        ? preview(item, bodyWidth, Math.min(3, budget), {
+            muted: colors().selectedMuted,
+            highlight: colors().highlight,
+          })
+        : lines(position)
       const row = new BoxRenderable(context.renderer, {
         id: `occo.candidate.${position}`,
         height: content.length,
         flexDirection: "row",
         flexShrink: 0,
-        paddingLeft: 1,
+        paddingLeft: 2,
         paddingRight: 2,
-        backgroundColor: highlighted
-          ? colors().selectedBackground
-          : position % 2
-            ? colors().alternate
-            : colors().background,
+        backgroundColor: background(position),
         onMouseDown(event) {
           event.preventDefault()
           event.stopPropagation()
@@ -140,7 +146,7 @@ export function suggestions(
           height: 1,
           flexShrink: 0,
           selectable: false,
-          fg: highlighted ? colors().selectedText : colors().text,
+          fg: colors().text,
         }),
       )
       row.add(
@@ -158,7 +164,7 @@ export function suggestions(
           wrapMode: "none",
           truncate: true,
           selectable: false,
-          fg: highlighted ? colors().selectedText : colors().text,
+          fg: colors().text,
         }),
       )
       if (clockWidth)
@@ -175,28 +181,36 @@ export function suggestions(
             truncate: true,
             selectable: false,
             textAlign: "right",
-            fg: highlighted ? colors().selectedText : colors().muted,
+            fg: highlighted ? colors().text : colors().muted,
           }),
         )
-      edges(row, content.length, position === view.start, position === view.end - 1)
+      row.add(rail(content.length, highlighted ? colors().accent : colors().rail, `occo.bar.${position}`))
       popup.add(row)
     })
     const used = results
       .slice(view.start, view.end)
       .reduce((height, _, index) => height + lines(view.start + index).length, 0)
-    if (results.length && used < view.height)
-      popup.add(new BoxRenderable(context.renderer, { height: view.height - used, flexShrink: 0 }))
+    if (results.length && used < view.height) {
+      const filler = new BoxRenderable(context.renderer, {
+        height: view.height - used,
+        flexShrink: 0,
+        backgroundColor: colors().surface,
+      })
+      filler.add(rail(view.height - used, colors().rail))
+      popup.add(filler)
+    }
     const controls = new BoxRenderable(context.renderer, {
       id: "occo.footer",
       flexDirection: "row",
       height: 1,
       flexShrink: 0,
-      paddingLeft: padding,
+      paddingLeft: 2,
       paddingRight: 2,
       gap: 2,
       backgroundColor: colors().footerBackground,
     })
-    const footer = suggestionFooter(width - padding - 2, selected, results.length, history.status())
+    controls.add(rail(1, colors().rail))
+    const footer = suggestionFooter(width - 4, selected, results.length, history.status())
     footer.left.forEach((action) =>
       controls.add(
         new TextRenderable(context.renderer, {
@@ -256,31 +270,20 @@ export function suggestions(
     bounds = `${anchor.x}:${anchor.y}:${anchor.width}:${context.renderer.width}:${context.renderer.height}`
   }
 
-  function edges(row: BoxRenderable, height: number, first: boolean, last: boolean) {
-    // Decorations occupy existing padding and belong to the row, so clicks still bubble to its handler.
-    ;[false, true].forEach((right) =>
-      row.add(
-        new TextRenderable(context.renderer, {
-          id: `occo.edge.${row.num}.${right}`,
-          position: "absolute",
-          left: right ? undefined : 0,
-          right: right ? 0 : undefined,
-          top: 0,
-          width: 1,
-          height,
-          content: Array.from({ length: height }, (_, line) => {
-            if (first && last && height === 1) return "-"
-            if (first && !line) return right ? "┐" : "┌"
-            if (last && line === height - 1) return right ? "┘" : "└"
-            return "│"
-          }).join("\n"),
-          fg: colors().border,
-          bg: colors().background,
-          wrapMode: "none",
-          selectable: false,
-        }),
-      ),
-    )
+  // The rail runs down the menu's left edge into the prompt's own bar; it lives in row padding so clicks reach the row.
+  function rail(height: number, color: RGBA, id = `occo.rail.${railID++}`) {
+    return new TextRenderable(context.renderer, {
+      id,
+      position: "absolute",
+      left: 0,
+      top: 0,
+      width: 1,
+      height,
+      content: Array.from({ length: height }, () => "┃").join("\n"),
+      fg: color,
+      wrapMode: "none",
+      selectable: false,
+    })
   }
 
   function show() {
@@ -343,6 +346,7 @@ export function suggestions(
     const result = composer.apply(target, item.edit)
     if (result !== "applied")
       context.ui.toast.show({
+        title: copy.brand,
         message: result === "protected" ? copy.protected : copy.stale,
         variant: "warning",
       })
@@ -406,6 +410,7 @@ export function suggestions(
   })
   createEffect(() => {
     colors()
+    layouts.clear()
     untrack(paint)
   })
   onMount(() => {
@@ -432,18 +437,52 @@ export function suggestions(
   return { refresh, toggle, close }
 }
 
-export function alternateBackground(background: RGBA, mode: "dark" | "light") {
-  const lightness =
-    (Math.max(background.r, background.g, background.b) + Math.min(background.r, background.g, background.b)) / 2
-  const adjusted = Math.max(0, Math.min(1, lightness + (mode === "dark" ? 0.08 : -0.08)))
+export function shiftLightness(color: RGBA, delta: number) {
+  const lightness = (Math.max(color.r, color.g, color.b) + Math.min(color.r, color.g, color.b)) / 2
+  const adjusted = Math.max(0, Math.min(1, lightness + delta))
   // Scaling RGB offsets from HSL lightness preserves hue and saturation, including across L = 0.5.
   const scale =
     lightness > 0 && lightness < 1 ? Math.min(adjusted, 1 - adjusted) / Math.min(lightness, 1 - lightness) : 0
   return RGBA.fromValues(
-    adjusted + (background.r - lightness) * scale,
-    adjusted + (background.g - lightness) * scale,
-    adjusted + (background.b - lightness) * scale,
-    background.a,
+    adjusted + (color.r - lightness) * scale,
+    adjusted + (color.g - lightness) * scale,
+    adjusted + (color.b - lightness) * scale,
+    color.a,
+  )
+}
+
+// Derived from the dialog surface instead of theme tokens, because many themes give every surface the same color.
+export function suggestionPalette(background: RGBA, accent: RGBA, mode: "dark" | "light") {
+  const direction = mode === "dark" ? 1 : -1
+  // Lift the menu away from the session in the direction the theme raises its own surfaces.
+  const surface = shiftLightness(background, direction * (mode === "dark" ? 0.06 : 0.055))
+  const stripe = shiftLightness(surface, direction * (mode === "dark" ? 0.06 : 0.055))
+  const accentLightness = (Math.max(accent.r, accent.g, accent.b) + Math.min(accent.r, accent.g, accent.b)) / 2
+  return {
+    surface,
+    stripe,
+    // Tinting with the focus color keeps the selection distinct even when the theme's selection matches the stripes.
+    selected: blend(surface, accent, mode === "dark" ? 0.28 : 0.2),
+    // Anchoring the rail above the stripe keeps it visible even when the theme's own border matches the stripe.
+    rail: shiftLightness(stripe, direction * 0.16),
+    // Clamp highlight lightness so matched text stays readable on both light and dark tinted selections.
+    highlight:
+      mode === "dark"
+        ? accentLightness < 0.8
+          ? shiftLightness(accent, 0.8 - accentLightness)
+          : accent
+        : accentLightness > 0.46
+          ? shiftLightness(accent, 0.46 - accentLightness)
+          : accent,
+  }
+}
+
+function blend(from: RGBA, to: RGBA, amount: number) {
+  return RGBA.fromValues(
+    from.r + (to.r - from.r) * amount,
+    from.g + (to.g - from.g) * amount,
+    from.b + (to.b - from.b) * amount,
+    from.a,
   )
 }
 
@@ -457,13 +496,13 @@ export function suggestionFooter(
   const actions = [
     ...(hasSelection
       ? [
-          { key: "Enter", label: copy.insert, action: "insert" as const },
-          { key: "Ctrl+S", label: copy.save, action: "save" as const },
+          { key: "enter", label: copy.insert, action: "insert" as const },
+          { key: "ctrl+s", label: copy.save, action: "save" as const },
         ]
       : total
         ? [{ key: "↑↓", label: copy.select, action: "select" as const }]
         : []),
-    { key: "Esc", label: copy.close, action: "close" as const },
+    { key: "esc", label: copy.close, action: "close" as const },
   ]
   const primary = actions.filter((item) => item.action !== "save")
   const compact = primary.map((item) => ({ ...item, label: "" }))
@@ -521,23 +560,25 @@ export function suggestionFooter(
 
 const graphemes = new Intl.Segmenter("en", { granularity: "grapheme" })
 
-export function preview(item: Completion, width: number, limit = 3) {
+export function preview(item: Completion, width: number, limit = 3, style?: { muted: RGBA; highlight: RGBA }) {
   const hits = displayHits(item)
-  const lines: { chunks: TextChunk[]; width: number }[] = [{ chunks: [], width: 0 }]
+  // Lines after a hard break read as secondary detail; soft-wrapped lines keep their source line's tone.
+  const lines: { chunks: TextChunk[]; width: number; detail: boolean }[] = [{ chunks: [], width: 0, detail: false }]
   Array.from(graphemes.segment(item.edit.text)).forEach((part) => {
     if (/^(?:\r\n|\r|\n)$/.test(part.segment)) {
-      lines.push({ chunks: [], width: 0 })
+      lines.push({ chunks: [], width: 0, detail: true })
       return
     }
     const text = part.segment === "\t" ? "  " : part.segment
     const columns = Bun.stringWidth(text)
-    if (lines.at(-1)!.width && lines.at(-1)!.width + columns > width) lines.push({ chunks: [], width: 0 })
+    if (lines.at(-1)!.width && lines.at(-1)!.width + columns > width)
+      lines.push({ chunks: [], width: 0, detail: lines.at(-1)!.detail })
+    const hit = hits.some((hit) => hit.start <= part.index && hit.end > part.index)
     lines.at(-1)!.chunks.push({
       text,
       __isChunk: true,
-      attributes: hits.some((hit) => hit.start <= part.index && hit.end > part.index)
-        ? TextAttributes.BOLD | TextAttributes.UNDERLINE
-        : 0,
+      attributes: hit ? TextAttributes.BOLD : 0,
+      fg: hit ? style?.highlight : lines.at(-1)!.detail ? style?.muted : undefined,
     })
     lines.at(-1)!.width += columns
   })
@@ -554,6 +595,7 @@ export function preview(item: Completion, width: number, limit = 3) {
   const muted = (text: string): TextChunk => ({
     text,
     __isChunk: true,
+    fg: style?.muted,
     attributes: TextAttributes.DIM,
   })
   return [

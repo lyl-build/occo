@@ -5,6 +5,7 @@ import path from "node:path"
 import { createLibrary } from "../src/library"
 import { conversationHistory } from "../src/history"
 import { libraryDialog } from "../src/library-dialog"
+import { suggestionPalette } from "../src/suggestions"
 import { createRoot, createSignal } from "solid-js"
 import assert from "node:assert/strict"
 
@@ -318,7 +319,16 @@ export default Plugin.define({
             alternate: context.theme.surface("dialog").background.raised.base.toInts(),
             selectedBackground: context.theme.surface("dialog").background.action.primary.focused.toInts(),
             selectedText: context.theme.surface("dialog").text.action.primary.focused.toInts(),
-            border: context.theme.surface("dialog").border.base.toInts(),
+            accent: context.theme.surface("dialog").text.formfield.focused.toInts(),
+            ...Object.fromEntries(
+              Object.entries(
+                suggestionPalette(
+                  context.theme.surface("dialog").background.base,
+                  context.theme.surface("dialog").text.formfield.focused,
+                  context.themeMode,
+                ),
+              ).map(([key, color]) => [key, color.toInts()]),
+            ),
             footerBackground: context.theme.surface("dialog.footer").background.base.toInts(),
           },
           mode: context.keymap.mode.current(),
@@ -363,9 +373,10 @@ export default Plugin.define({
                   y: row.y,
                   width: row.width,
                   height: row.height,
+                  bar: row.getChildren().some((cell) => cell.id.startsWith("occo.bar.")),
                   cells: row
                     .getChildren()
-                    .filter((cell) => !cell.id.startsWith("occo.edge."))
+                    .filter((cell) => !cell.id.startsWith("occo.bar."))
                     .map((cell) => ({
                       x: cell.x,
                       y: cell.y,
@@ -377,7 +388,7 @@ export default Plugin.define({
                 .getChildren()
                 .find((row) => row.id === "occo.footer")
                 ?.getChildren()
-                .filter((cell) => !cell.id.startsWith("occo.edge."))
+                .filter((cell) => !cell.id.startsWith("occo.rail."))
                 .map((cell) => ({
                   id: cell.id,
                   x: cell.x,

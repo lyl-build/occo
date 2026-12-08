@@ -1,7 +1,14 @@
 import { expect, test } from "bun:test"
 import { RGBA, TextAttributes, type StyledText } from "@opentui/core"
 import { complete, prepare, displayHits } from "../src/search"
-import { alternateBackground, preview, suggestionFooter, suggestionWindow, formatTime } from "../src/suggestions"
+import {
+  preview,
+  shiftLightness,
+  suggestionFooter,
+  suggestionPalette,
+  suggestionWindow,
+  formatTime,
+} from "../src/suggestions"
 
 const text = (lines: StyledText[]) => lines.map((line) => line.chunks.map((chunk) => chunk.text).join(""))
 function saved(body: string, query = "") {
@@ -12,7 +19,7 @@ function saved(body: string, query = "") {
   )[0]
 }
 
-test("alternate background changes only HSL lightness by eight percentage points", () => {
+test("lightness shifts change only HSL lightness", () => {
   for (const sample of [
     { rgb: [0.6, 0.2, 0.2], dark: [0.72, 0.24, 0.24], light: [0.48, 0.16, 0.16] },
     { rgb: [0.2, 0.6, 0.2], dark: [0.24, 0.72, 0.24], light: [0.16, 0.48, 0.16] },
@@ -29,7 +36,7 @@ test("alternate background changes only HSL lightness by eight percentage points
       const base = RGBA.fromValues(sample.rgb[0], sample.rgb[1], sample.rgb[2], alpha)
       const original = base.toInts()
       for (const mode of ["dark", "light"] as const) {
-        const result = alternateBackground(base, mode)
+        const result = shiftLightness(base, mode === "dark" ? 0.08 : -0.08)
         // OpenTUI quantizes input and output channels to 8-bit RGB.
         ;[result.r, result.g, result.b].forEach((value, index) =>
           expect(Math.abs(value - sample[mode][index])).toBeLessThanOrEqual(1 / 255),
@@ -45,40 +52,40 @@ test("footer separates actions from position and history state", () => {
   expect(suggestionFooter(100, -1, 26, "ready")).toEqual({
     left: [
       { key: "↑↓", label: "Select", action: "select" },
-      { key: "Esc", label: "Close", action: "close" },
+      { key: "esc", label: "Close", action: "close" },
     ],
     right: { text: "26", kind: "ready" },
   })
   expect(suggestionFooter(100, -1, 1, "ready")).toEqual({
     left: [
       { key: "↑↓", label: "Select", action: "select" },
-      { key: "Esc", label: "Close", action: "close" },
+      { key: "esc", label: "Close", action: "close" },
     ],
     right: undefined,
   })
   expect(suggestionFooter(100, -1, 0, "ready")).toEqual({
-    left: [{ key: "Esc", label: "Close", action: "close" }],
+    left: [{ key: "esc", label: "Close", action: "close" }],
     right: undefined,
   })
   expect(suggestionFooter(100, 2, 26, "ready")).toEqual({
     left: [
-      { key: "Enter", label: "Insert", action: "insert" },
-      { key: "Ctrl+S", label: "Save", action: "save" },
-      { key: "Esc", label: "Close", action: "close" },
+      { key: "enter", label: "Insert", action: "insert" },
+      { key: "ctrl+s", label: "Save", action: "save" },
+      { key: "esc", label: "Close", action: "close" },
     ],
     right: { text: "↑↓ 3/26", kind: "ready" },
   })
   expect(suggestionFooter(100, 0, 1, "ready").right).toBeUndefined()
   expect(suggestionFooter(100, 0, 0, "ready")).toEqual({
-    left: [{ key: "Esc", label: "Close", action: "close" }],
+    left: [{ key: "esc", label: "Close", action: "close" }],
     right: undefined,
   })
   expect(suggestionFooter(100, 2, 26, "loading").right?.text).toBe("Loading history…")
-  expect(suggestionFooter(100, 2, 26, "failed").right?.text).toBe("History incomplete · Esc → F12")
-  expect(suggestionFooter(100, -1, 26, "failed").right?.text).toBe("History incomplete · Esc → F12")
+  expect(suggestionFooter(100, 2, 26, "failed").right?.text).toBe("History incomplete · esc → F12")
+  expect(suggestionFooter(100, -1, 26, "failed").right?.text).toBe("History incomplete · esc → F12")
   expect(suggestionFooter(56, 2, 26, "failed").left.some((item) => item.action === "save")).toBe(true)
   expect(suggestionFooter(56, 2, 26, "failed").right?.text).toBe("History incomplete")
-  expect(suggestionFooter(36, 2, 26, "failed").left.map((item) => item.key)).toEqual(["Enter", "Esc"])
+  expect(suggestionFooter(36, 2, 26, "failed").left.map((item) => item.key)).toEqual(["enter", "esc"])
   expect(suggestionFooter(36, 2, 26, "failed").right?.text).toBe("History incomplete")
   expect(suggestionFooter(22, 2, 26, "failed").right?.text).toBe("Incomplete")
 })
@@ -115,8 +122,40 @@ test("conversation preview uses the insertion suffix and translates hits", () =>
   const body = "  const value = 1\n    run(value)"
   const item = complete(prepare([{ id: "code", text: body, saved: false, time: 1 }]), { text: "value", cursor: 5 })[0]
   expect(text(preview(item, 40))).toEqual(["value = 1", "    run(value)"])
-  expect(preview(item, 40)[0].chunks[0].attributes).toBe(TextAttributes.BOLD | TextAttributes.UNDERLINE)
+  expect(preview(item, 40)[0].chunks[0].attributes).toBe(TextAttributes.BOLD)
   expect(item.edit.text).toBe("value = 1\n    run(value)")
+})
+
+test("hits take the highlight color and hard-broken detail lines take the muted color", () => {
+  const style = { muted: RGBA.fromInts(1, 2, 3), highlight: RGBA.fromInts(4, 5, 6) }
+  const lines = preview(saved("Review the public interfaces.\nCheck inputs.", "review"), 18, 3, style)
+  expect(text(lines)).toEqual(["Review the public ", "interfaces.", "Check inputs."])
+  expect(lines[0].chunks[0].fg).toBe(style.highlight)
+  expect(lines[0].chunks.at(-1)!.fg).toBeUndefined()
+  // Soft wraps keep the head line's tone; the hard break starts the detail.
+  expect(lines[1].chunks.every((chunk) => chunk.fg === undefined)).toBe(true)
+  expect(lines[2].chunks.every((chunk) => chunk.fg === style.muted)).toBe(true)
+  expect(preview(saved("Review", "review"), 18)[0].chunks[0].fg).toBeUndefined()
+})
+
+test("palette lifts the menu, stripes it and derives readable selection, rail and highlight colors", () => {
+  const lightness = (color: RGBA) => (Math.max(color.r, color.g, color.b) + Math.min(color.r, color.g, color.b)) / 2
+  const accent = RGBA.fromInts(118, 153, 254)
+  const dark = suggestionPalette(RGBA.fromInts(20, 20, 20), accent, "dark")
+  expect(lightness(dark.surface) - 20 / 255).toBeCloseTo(0.06, 2)
+  expect(lightness(dark.stripe) - lightness(dark.surface)).toBeCloseTo(0.06, 2)
+  expect(lightness(dark.rail) - lightness(dark.stripe)).toBeCloseTo(0.16, 2)
+  expect(lightness(dark.highlight)).toBeCloseTo(0.8, 2)
+  expect(dark.selected.toInts()).toEqual([58, 68, 96, 255])
+  const light = suggestionPalette(RGBA.fromInts(250, 250, 250), RGBA.fromInts(108, 143, 254), "light")
+  expect(lightness(light.surface) - 250 / 255).toBeCloseTo(-0.055, 2)
+  expect(lightness(light.stripe) - lightness(light.surface)).toBeCloseTo(-0.055, 2)
+  expect(lightness(light.rail) - lightness(light.stripe)).toBeCloseTo(-0.16, 2)
+  expect(lightness(light.highlight)).toBeCloseTo(0.46, 2)
+  // Identical theme surfaces still produce distinct surface, stripe, selection and rail tones.
+  const flat = suggestionPalette(RGBA.fromInts(24, 24, 24), RGBA.fromInts(238, 238, 238), "dark")
+  expect(new Set([flat.surface, flat.stripe, flat.selected].map((color) => color.toInts().join())).size).toBe(3)
+  expect(flat.rail.toInts()).not.toEqual(flat.stripe.toInts())
 })
 
 test("saved preview starts at the original beginning, not its search hit", () => {

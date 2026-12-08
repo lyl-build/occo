@@ -17,7 +17,11 @@ export default Plugin.define({
     let active: { composer: ReturnType<typeof bindComposer>; menu: ReturnType<typeof suggestions> } | undefined
     const failure = (result: string) => {
       if (result !== "applied")
-        context.ui.toast.show({ message: result === "protected" ? copy.protected : copy.stale, variant: "warning" })
+        context.ui.toast.show({
+          title: copy.brand,
+          message: result === "protected" ? copy.protected : copy.stale,
+          variant: "warning",
+        })
     }
     const insert = (target: Snapshot, text: string) => {
       if (!active) return failure("stale")
@@ -31,9 +35,9 @@ export default Plugin.define({
     }
     const save = (selection = false) => {
       const target = active?.composer.current(true, true)
-      if (!target) return context.ui.toast.show({ message: copy.unavailable, variant: "warning" })
+      if (!target) return context.ui.toast.show({ title: copy.brand, message: copy.unavailable, variant: "warning" })
       const text = savedText(target, selection)
-      if (!text.trim()) return context.ui.toast.show({ message: copy.noText, variant: "warning" })
+      if (!text.trim()) return context.ui.toast.show({ title: copy.brand, message: copy.noText, variant: "warning" })
       active?.menu.close(true)
       libraryDialog(context, library, target, insert, lifetime.signal).save(text)
     }
@@ -43,17 +47,23 @@ export default Plugin.define({
         {
           id: "occo.suggestions",
           title: copy.show,
-          group: "occo",
+          group: copy.brand,
           palette: true,
           bind: false,
           run: () => active?.menu.toggle(),
         },
-        { id: "occo.save", title: copy.saveCurrent, group: "occo", palette: true, run: () => save() },
-        { id: "occo.save-selection", title: copy.saveSelection, group: "occo", palette: true, run: () => save(true) },
+        { id: "occo.save", title: copy.saveCurrent, group: copy.brand, palette: true, run: () => save() },
+        {
+          id: "occo.save-selection",
+          title: copy.saveSelection,
+          group: copy.brand,
+          palette: true,
+          run: () => save(true),
+        },
         {
           id: "occo.library",
           title: copy.openLibrary,
-          group: "occo",
+          group: copy.brand,
           palette: true,
           run() {
             const target = active?.composer.current(true, true)
@@ -64,10 +74,12 @@ export default Plugin.define({
         {
           id: "occo.automatic",
           title: library.state.automaticSuggestions ? copy.disable : copy.enable,
-          group: "occo",
+          group: copy.brand,
           palette: true,
           run: () =>
-            library.toggle().catch(() => context.ui.toast.show({ message: copy.settingFailed, variant: "error" })),
+            library
+              .toggle()
+              .catch(() => context.ui.toast.show({ title: copy.brand, message: copy.settingFailed, variant: "error" })),
         },
       ],
     }))
