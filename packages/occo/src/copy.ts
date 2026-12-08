@@ -10,6 +10,7 @@ export const copy = {
   disable: "Disable automatic suggestions",
   empty: "No matching suggestions",
   noSuggestions: "No suggestions yet",
+  select: "Select",
   insert: "Insert",
   replaceSelection: "Replace selection",
   stale: "The draft changed. Close the library and choose an insertion position again.",

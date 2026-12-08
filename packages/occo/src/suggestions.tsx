@@ -43,7 +43,7 @@ export function suggestions(
   let cooldown = 0
   let snapshot: Snapshot | undefined
   let results: Completion[] = []
-  let selected = 0
+  let selected = -1
   let manual = false
   let disposed = false
   let bounds = ""
@@ -56,6 +56,7 @@ export function suggestions(
   function close(dismissed = false) {
     clearTimeout(timer)
     if (dismissed) cooldown = Date.now() + 3000
+    selected = -1
     setOpen(false)
     popup.visible = false
   }
@@ -71,8 +72,8 @@ export function suggestions(
     popup.left = Math.max(0, anchor.x)
     const padding = context.renderer.width < 44 ? 1 : 2
     const budget = Math.min(8, anchor.y - 1)
-    // Reserve the left marker, two emoji columns and the existing right padding.
-    const contentWidth = width - 1 - 2 - 2
+    // Reserve the left marker, two emoji columns, one separating space and the existing right padding.
+    const contentWidth = width - 1 - 3 - 2
     const clockWidth = Math.max(0, Math.min(timeColumns, contentWidth - 1 - 12))
     const bodyWidth = Math.max(1, contentWidth - (clockWidth ? clockWidth + 1 : 0))
     const key = `${bodyWidth}:${budget}`
@@ -152,6 +153,7 @@ export function suggestions(
           ),
           height: content.length,
           width: bodyWidth,
+          marginLeft: 1,
           flexShrink: 0,
           wrapMode: "none",
           truncate: true,
@@ -221,6 +223,10 @@ export function suggestions(
             event.preventDefault()
             event.stopPropagation()
             if (event.button !== 0) return
+            if (action.action === "select" && results.length) {
+              selected = 0
+              paint()
+            }
             if (action.action === "insert") accept()
             if (action.action === "close") close(true)
             if (action.action === "save") saveSelected()
@@ -280,8 +286,9 @@ export function suggestions(
   function show() {
     const current = composer.current()
     if (!current) return close()
-    const previous = results[selected]?.entry.id
+    const previous = selected >= 0 ? results[selected]?.entry.id : undefined
     const changed =
+      !open() ||
       !snapshot ||
       snapshot.session !== current.session ||
       JSON.stringify(queries(snapshot.text, snapshot.cursor)) !== JSON.stringify(queries(current.text, current.cursor))
@@ -297,8 +304,8 @@ export function suggestions(
         date.getFullYear() !== now.getFullYear() ? 16 : date.toDateString() !== now.toDateString() ? 11 : 5,
       )
     }, 0)
-    const retained = results.findIndex((item) => item.entry.id === previous)
-    selected = changed ? 0 : retained >= 0 ? retained : Math.min(selected, Math.max(0, results.length - 1))
+    const retained = previous ? results.findIndex((item) => item.entry.id === previous) : -1
+    selected = changed ? -1 : retained
     if (changed) first = 0
     if (!manual && !results.length) return close()
     setOpen(true)
@@ -356,20 +363,37 @@ export function suggestions(
       {
         bind: "up",
         run() {
-          selected = (selected - 1 + results.length) % Math.max(1, results.length)
+          if (!results.length) return
+          selected = selected < 0 ? results.length - 1 : selected - 1
           paint()
         },
       },
       {
         bind: "down",
         run() {
-          selected = (selected + 1) % Math.max(1, results.length)
+          if (!results.length) return
+          selected = selected >= results.length - 1 ? -1 : selected + 1
           paint()
         },
       },
       { bind: "escape", run: () => close(true) },
-      { bind: "return", run: accept },
-      { bind: "ctrl+s", run: saveSelected },
+      {
+        bind: "return",
+        run() {
+          if (selected < 0) {
+            close()
+            return false
+          }
+          accept()
+        },
+      },
+      {
+        bind: "ctrl+s",
+        run() {
+          if (selected < 0) return false
+          saveSelected()
+        },
+      },
     ],
   }))
   createEffect(() => {
@@ -429,13 +453,16 @@ export function suggestionFooter(
   total: number,
   status: "loading" | "ready" | "failed",
 ) {
+  const hasSelection = total > 0 && selected >= 0
   const actions = [
-    ...(total
+    ...(hasSelection
       ? [
           { key: "Enter", label: copy.insert, action: "insert" as const },
           { key: "Ctrl+S", label: copy.save, action: "save" as const },
         ]
-      : []),
+      : total
+        ? [{ key: "↑↓", label: copy.select, action: "select" as const }]
+        : []),
     { key: "Esc", label: copy.close, action: "close" as const },
   ]
   const primary = actions.filter((item) => item.action !== "save")
@@ -446,7 +473,7 @@ export function suggestionFooter(
       : status === "failed"
         ? { text: copy.historyFailed, kind: status }
         : total > 1
-          ? { text: `↑↓ ${selected + 1}/${total}`, kind: status }
+          ? { text: hasSelection ? `↑↓ ${selected + 1}/${total}` : String(total), kind: status }
           : undefined
   const short = right && {
     kind: right.kind,
@@ -455,7 +482,9 @@ export function suggestionFooter(
         ? copy.historyLoadingShort
         : status === "failed"
           ? copy.historyFailedShort
-          : `${selected + 1}/${total}`,
+          : hasSelection
+            ? `${selected + 1}/${total}`
+            : String(total),
   }
   const essential = compact.slice(0, 1)
   // Ordered layouts preserve whole labels, without truncation or width-specific breakpoints.
@@ -571,6 +600,13 @@ export function suggestionWindow(
   let height = 0
   for (let index = 0; index < total && height < budget; index++) height += measure(index)
   height = Math.max(1, Math.min(budget, height))
+  if (selected < 0) {
+    const start = Math.max(0, Math.min(first, total - 1))
+    let used = 0
+    let end = start
+    while (end < total && used + measure(end) <= height) used += measure(end++)
+    return { start, end, height }
+  }
   let start = Math.max(0, Math.min(first, selected))
   // Every candidate occupies at least one row; a distant selection never needs an all-results scan.
   if (selected - start >= height) start = selected - height + 1

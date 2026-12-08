@@ -68,7 +68,7 @@ bun -e "console.log(JSON.stringify({plugins:[require('node:url').pathToFileURL(p
 | 保存当前草稿 | 命令面板 → occo → **Save current prompt**，再按 Ctrl+S |
 | 插入已保存的提示词 | 命令面板 → occo → **Open prompt library**，再按 Ctrl+R |
 
-**菜单打开时，Enter 用于插入。想发送草稿，请先按 Esc。** 保存提示词不用起标题；插入只需一步撤销，替换需要两步。
+**菜单打开时默认不选中，直接按 Enter 仍会正常发送草稿；使用 ↑/↓ 选中建议后再按 Enter 插入。** 保存提示词不用起标题；插入只需一步撤销，替换需要两步。
 
 提示词保存在本地。对话建议检索当前会话中所有已完成的用户消息和助手回复，历史每加载一页就提供对应结果。
 

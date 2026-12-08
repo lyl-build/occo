@@ -68,7 +68,7 @@ Type three English letters or two Chinese characters to get matching suggestions
 | Save your draft | Command palette → occo → **Save current prompt**, then Ctrl+S |
 | Reuse a saved prompt | Command palette → occo → **Open prompt library**, then Ctrl+R |
 
-**Enter inserts while the menu is open. Press Esc first if you want to send.** Saved prompts need no title. Insertion takes one undo step; replacement takes two.
+**No suggestion is selected by default, so Enter still sends normally; choose a suggestion with ↑/↓ first, then press Enter to insert.** Saved prompts need no title. Insertion takes one undo step; replacement takes two.
 
 Prompts are stored locally. Conversation suggestions use all completed user and assistant messages in the current session, appearing as history pages load.
 

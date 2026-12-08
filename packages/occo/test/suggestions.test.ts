@@ -42,6 +42,24 @@ test("alternate background changes only HSL lightness by eight percentage points
 })
 
 test("footer separates actions from position and history state", () => {
+  expect(suggestionFooter(100, -1, 26, "ready")).toEqual({
+    left: [
+      { key: "↑↓", label: "Select", action: "select" },
+      { key: "Esc", label: "Close", action: "close" },
+    ],
+    right: { text: "26", kind: "ready" },
+  })
+  expect(suggestionFooter(100, -1, 1, "ready")).toEqual({
+    left: [
+      { key: "↑↓", label: "Select", action: "select" },
+      { key: "Esc", label: "Close", action: "close" },
+    ],
+    right: undefined,
+  })
+  expect(suggestionFooter(100, -1, 0, "ready")).toEqual({
+    left: [{ key: "Esc", label: "Close", action: "close" }],
+    right: undefined,
+  })
   expect(suggestionFooter(100, 2, 26, "ready")).toEqual({
     left: [
       { key: "Enter", label: "Insert", action: "insert" },
@@ -57,6 +75,7 @@ test("footer separates actions from position and history state", () => {
   })
   expect(suggestionFooter(100, 2, 26, "loading").right?.text).toBe("Loading history…")
   expect(suggestionFooter(100, 2, 26, "failed").right?.text).toBe("History incomplete · Esc → F12")
+  expect(suggestionFooter(100, -1, 26, "failed").right?.text).toBe("History incomplete · Esc → F12")
   expect(suggestionFooter(56, 2, 26, "failed").left.some((item) => item.action === "save")).toBe(true)
   expect(suggestionFooter(56, 2, 26, "failed").right?.text).toBe("History incomplete")
   expect(suggestionFooter(36, 2, 26, "failed").left.map((item) => item.key)).toEqual(["Enter", "Esc"])
@@ -66,21 +85,27 @@ test("footer separates actions from position and history state", () => {
 
 test("footer fits every boundary without splitting labels or changing action order", () => {
   for (const total of [0, 1, 26, 10000]) {
-    for (const status of ["ready", "loading", "failed"] as const) {
-      for (let width = 0; width <= 100; width++) {
-        const footer = suggestionFooter(width, Math.max(0, total - 1), total, status)
-        const content = [
-          ...footer.left.map((item) => item.key + (item.label ? ` ${item.label}` : "")),
-          ...(footer.right ? [footer.right.text] : []),
-        ].join("  ")
-        expect(Bun.stringWidth(content)).toBeLessThanOrEqual(width)
-        expect(content).not.toContain("\n")
-        expect(footer.left.map((item) => item.action)).toEqual(
-          (["insert", "save", "close"] as const).filter((action) => footer.left.some((item) => item.action === action)),
-        )
-        if (width >= (total ? 5 : 3)) expect(footer.left[0]?.action).toBe(total ? "insert" : "close")
-        if (!total) expect(footer.left.every((item) => item.action === "close")).toBe(true)
-        if (status !== "ready" && width >= 32) expect(footer.right?.kind).toBe(status)
+    for (const selected of [-1, Math.max(0, total - 1)]) {
+      const hasSelection = total > 0 && selected >= 0
+      for (const status of ["ready", "loading", "failed"] as const) {
+        for (let width = 0; width <= 100; width++) {
+          const footer = suggestionFooter(width, selected, total, status)
+          const content = [
+            ...footer.left.map((item) => item.key + (item.label ? ` ${item.label}` : "")),
+            ...(footer.right ? [footer.right.text] : []),
+          ].join("  ")
+          expect(Bun.stringWidth(content)).toBeLessThanOrEqual(width)
+          expect(content).not.toContain("\n")
+          const order = hasSelection ? (["insert", "save", "close"] as const) : (["select", "close"] as const)
+          expect(footer.left.map((item) => item.action)).toEqual(
+            order.filter((action) => footer.left.some((item) => item.action === action)),
+          )
+          const firstAction = hasSelection ? "insert" : total ? "select" : "close"
+          const firstWidth = hasSelection ? 5 : total ? 2 : 3
+          if (width >= firstWidth) expect(footer.left[0]?.action).toBe(firstAction)
+          if (!total) expect(footer.left.every((item) => item.action === "close")).toBe(true)
+          if (status !== "ready" && width >= 32) expect(footer.right?.kind).toBe(status)
+        }
       }
     }
   }
@@ -142,6 +167,16 @@ test("short viewports keep the head and respect their budget", () => {
 test("window uses heights, keeps selection visible and retains total height", () => {
   const heights = [3, 1, 2, 3, 1, 1]
   const measure = (index: number) => heights[index]
+  expect(suggestionWindow(6, -1, 0, 8, measure)).toEqual({
+    start: 0,
+    end: 3,
+    height: 8,
+  })
+  expect(suggestionWindow(6, -1, 1, 8, measure)).toEqual({
+    start: 1,
+    end: 6,
+    height: 8,
+  })
   expect(suggestionWindow(6, 0, 0, 8, measure)).toEqual({
     start: 0,
     end: 3,
