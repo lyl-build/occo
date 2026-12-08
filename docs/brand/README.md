@@ -32,6 +32,8 @@ Emphasize the **O** and **C** in OpenCode and the uppercase **CO** in autoCOmple
 
 Keep product copy short and concrete: what to type, what appears, and what Enter does. Describe suggestions as coming from the current conversation and saved prompts. Avoid claims of intelligence or guaranteed compatibility.
 
+Inside OpenCode, the name **OCCO** appears only as the command-palette group, the `OCCO · ` prefix of dialog titles and the title of notifications. The plugin draws no logo and uses no brand color there; dialogs follow the active OpenCode theme and the host's own dialog layout.
+
 ## Color and spacing
 
 | Role | Light background | Dark background |
@@ -81,6 +83,8 @@ OCCO 的全称是 **OpenCode COmplete**。最后一个 O 由主体和独立弧�
 使用青绿色和加粗字重强调 OpenCode 的 **O、C** 与 autoCOmplete 中的大写 **C、O**，依次拼出 OCCO。保持自然字间距；替代文字使用正常拼写的完整句子：Empower OpenCode with autocomplete.
 
 文案直接说明输入什么、出现什么、按 Enter 做什么。建议来源表述为“当前对话和已保存的提示词”，不添加智能化或兼容性保证。
+
+在 OpenCode 内，**OCCO** 名称只出现在命令面板分组、对话框标题前缀 `OCCO · ` 和通知标题中。插件界面不绘制标志、不使用品牌色，对话框跟随当前 OpenCode 主题和宿主的对话框布局。
 
 ### 配色与使用规范
 
