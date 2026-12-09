@@ -98,7 +98,7 @@ cd packages/occo
 bun run build
 ```
 
-Run `npm pack @lyl-build/occo` instead to get `lyl-build-occo-0.2.1.tgz` with the same files—extract it and skip the build.
+Run `npm pack @lyl-build/occo` instead to get `lyl-build-occo-0.3.0.tgz` with the same files—extract it and skip the build.
 
 From the plugin directory (`packages/occo`, `node_modules/@lyl-build/occo`, or the extracted `package`), generate its configuration:
 

@@ -98,7 +98,7 @@ cd packages/occo
 bun run build
 ```
 
-也可以用 `npm pack @lyl-build/occo` 生成 `lyl-build-occo-0.2.1.tgz`，内容相同，解压后跳过构建。
+也可以用 `npm pack @lyl-build/occo` 生成 `lyl-build-occo-0.3.0.tgz`，内容相同，解压后跳过构建。
 
 在插件目录（`packages/occo`、`node_modules/@lyl-build/occo` 或解压后的 `package`）生成配置：
 
