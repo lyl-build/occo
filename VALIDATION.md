@@ -22,6 +22,7 @@ The tests exercise the search implementation and real OpenTUI text editors:
 - Footer action/state separation, single-result counter omission, failure recovery hints, and every width from 0 to 100 columns with empty, single, multiple and large result counts. Labels stay whole and actions retain their order.
 - HSL lightness shifts that preserve hue, saturation and alpha across mid-lightness, grayscale and black/white clamping; a palette that lifts the menu, stripes it and tints the selection toward the focus color, with three distinct tones even when theme surfaces are identical. Hits take the focus color and lines after hard breaks take the muted color.
 - Stale drafts, cursor and session changes, protected attachment marks, and expanded pasted text.
+- Prompt optimization (`boom`): whitespace-separated keyword detection, three-mode prompt construction, `<rewritten_prompt>` extraction (stripping `<analysis>` and surrounding code fences), bounded cold-start retries on Home, and OpenTUI `applyOptimized` (preserving native `@file`/image attachment marks and expanding/replacing collapsed pasted blocks).
 - Native undo/redo: one step for insertion, two for replacement. OpenTUI 0.8.4 records replacement as deletion followed by insertion.
 
 Search benchmarks use 1,000 fragments (200,000 UTF-8 bytes) and 10,000 fragments (2,000,000 bytes). After 30 warm-up queries, each measures 100 queries and checks p95 against budgets of 20ms and 100ms respectively. Extraction, index preparation, and query p95 are printed separately with the runtime; timings depend on the machine.
@@ -46,7 +47,7 @@ Measured on Ubuntu 24.04 Linux x64 (Bun 1.4.5) on 2026-12-08:
 bun run test:host
 ```
 
-Use official OpenCode 2.3.0 on PATH, or set `OPENCODE_BIN` to the executable. The harness launches two terminals in isolated projects and configuration directories. Its fixture provider points at a closed localhost port.
+Use official OpenCode 2.3.0 on PATH, or set `OPENCODE_BIN` to the executable. The harness launches two terminals in isolated projects and configuration directories. Its fixture provider points at a closed localhost port for offline fallback checks, while the main host suite and screenshot mode run a local HTTP OpenAI-compatible fixture server on localhost for `boom` optimization checks (failing fast on non-optimize requests).
 
 Coverage includes:
 
@@ -58,6 +59,7 @@ Coverage includes:
 - Body-only creation, editing, preview, duplicates, legacy records, and stale insertion rejection.
 - Conflicting writes, concurrent additions across projects, unsaved-edit recovery, and a real filesystem write failure.
 - Lifted, striped and tinted-selection surfaces derived from the dialog background, adjacent previews, an unbroken rail from the first row through the footer that turns to the focus color only beside the selection, left alignment, one-row footer geometry and theme changes with the menu open.
+- Prompt optimization (`boom`) in the official host: pinned three-mode menu at the top of suggestions, Home fallback (`experimental.generate.text`) and in-session rewriting (`session.generate`) without adding chat history messages, hidden `<analysis>` stripping in Deeper mode, saving from the preview dialog without closing it, inline editing and replacement, `Esc` request cancellation, failure retry, command-palette dispatch (`occo.optimize`, `occo.deepen`, `occo.ambitious`), and command removal when the plugin unloads.
 - Plugin disposal and removal of commands and menu renderables.
 
 Frames, rendered cell colors, state snapshots, and the completion marker are written under `tmp/occo-integration`. These are local diagnostic artifacts, not release files.
@@ -66,7 +68,7 @@ Run `node script/integration.cjs --ui` after building the integration observer f
 
 Run `node script/integration.cjs --multiline` for mixed-height suggestions, timestamps, first-two/last-row folding, clicks on both row edges and on continuation text, full insertion and width/height changes. It checks default dark/light, Dracula and a real custom theme with identical ordinary surfaces, without rebuilding the menu's search state. Its isolated evidence is written under `tmp/occo-multiline-integration`.
 
-`bun run screenshots` captures four documented scenes at the terminal's default startup size (Windows Terminal on Windows, or an isolated WezTerm window on Linux X11), without resizing, maximizing or copying another window's geometry. It records the actual rows, columns, pixel dimensions, DPI and character dimensions; the layout stays fixed throughout the run. Concise examples keep three candidates visible: conversation tables retain all three source suggestions; saved prompts show one-, two- and folded three-row previews above an unchanged draft. Source isolation and insertion without sending are checked for both languages. The same run also captures mixed-height suggestions in four theme configurations, plus library, preview, edit and validation-error screens. Additional UI captures stay in the diagnostic directory printed by the harness.
+`bun run screenshots` captures eight documented scenes at the terminal's default startup size (Windows Terminal on Windows, or an isolated WezTerm window on Linux X11), without resizing, maximizing or copying another window's geometry. It records the actual rows, columns, pixel dimensions, DPI and character dimensions; the layout stays fixed throughout the run. Concise examples in both English and Chinese cover conversation tables (with all three source suggestions visible), saved prompts (showing one-, two- and folded three-row previews above an unchanged draft), the `boom` three-mode menu, and the centered rewrite preview dialog. Source isolation, hidden `<analysis>` checks, and insertion/replacement without sending are checked for both languages. The same run also captures mixed-height suggestions in four theme configurations, plus library, preview, edit and validation-error screens. Additional UI captures stay in the diagnostic directory printed by the harness.
 
 Framed images preserve every source pixel, use the expected canvas dimensions, and have a fading two-layer shadow with fully transparent outer edges. Check the frame at full size and 900px width on light and dark backgrounds.
 

@@ -5,7 +5,16 @@ const MARGIN = 80
 const PADDING = 10
 const RADIUS = 24
 const OFFSET = MARGIN + PADDING
-const SCENES = ["conversation-en", "conversation-zh", "library-en", "library-zh"]
+const SCENES = [
+  "conversation-en",
+  "conversation-zh",
+  "library-en",
+  "library-zh",
+  "optimize-en",
+  "optimize-zh",
+  "optimize-preview-en",
+  "optimize-preview-zh",
+]
 
 const checkOnly = process.argv.includes("--check")
 const dirFlag = process.argv.indexOf("--dir")

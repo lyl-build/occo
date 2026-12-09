@@ -15,8 +15,8 @@
 <p align="center"><a href="README.md">English</a> · <b>简体中文</b></p>
 
 <p align="center">
-  厌倦了为了复制一段回复而来回翻找？厌倦了一遍遍输入同样的提示词？<br>
-  <b>OCCO 为 OpenCode 提供自动补全，建议来自当前对话和已保存的提示词。</b>
+  厌倦了翻找回复复制、重复输入提示词，或是直接发出一大段零散草稿？<br>
+  <b>OCCO 为 OpenCode 提供当前对话与已保存提示词的自动补全，并支持用 <code>boom</code> 触发三模式提示词重写。</b>
 </p>
 
 ## 快速开始
@@ -25,7 +25,7 @@
 opencode plugin add @lyl-build/occo
 ```
 
-重启 OpenCode，输入几个字，按 <kbd>↓</kbd> 选中建议，再按 <kbd>Enter</kbd> 插入。
+重启 OpenCode，输入几个字，按 <kbd>↓</kbd> 选中建议，再按 <kbd>Enter</kbd> 插入；或在一段草稿末尾加空格输入 `boom`，在发送前先预览重写结果。
 
 ## 💬 复用对话
 
@@ -39,23 +39,42 @@ opencode plugin add @lyl-build/occo
 
 [![输入“审查”，列出三条已保存提示词，展示单行、多行和折叠预览。](docs/library-zh-framed.png)](docs/library-zh.png)
 
+## ✨ 优化提示词（`boom`）
+
+写完一段意识流草稿后，在末尾加空格或换行输入 `boom`，菜单顶部会置顶三种重写模式。按 <kbd>↓</kbd> 选择模式，再按 <kbd>Enter</kbd> 生成：
+
+- **✨ Clarify & structure** — 忠实去噪并整理结构，不改原意、不扩范围。
+- **🔥 Deeper, not bigger** *（灵感源自 `@felixrieseberg`）* — 从原始素材、具体工具与独立外部验证加深任务，而非把任务做大。
+- **🚀 Unreal, yet provable** *（灵感源自 `@poteto`）* — 10x–100x 质变目标、激进精简、属性测试与形式化不变量证明。
+
+[![在草稿末尾输入“boom”，菜单顶部置顶 ✨ Clarify & structure、🔥 Deeper, not bigger 与 🚀 Unreal, yet provable。](docs/optimize-zh-framed.png)](docs/optimize-zh.png)
+
+结果先在预览弹窗中展示、绝不自动发送：按 <kbd>Enter</kbd> 替换草稿，按 <kbd>Ctrl</kbd>+<kbd>E</kbd> 弹窗内微调（<kbd>Ctrl</kbd>+<kbd>R</kbd> 替换），按 <kbd>Ctrl</kbd>+<kbd>S</kbd> 直接存入提示词库，或按 <kbd>Esc</kbd> 放弃并保留原草稿。
+
+[![居中预览弹窗展示重写后的提示词，底部提供放弃、编辑、保存与替换操作。](docs/optimize-preview-zh-framed.png)](docs/optimize-preview-zh.png)
+
 ## 为什么选择 OCCO
 
-- **Enter 照常发送。** 按 <kbd>↑</kbd>/<kbd>↓</kbd> 之前不会选中任何建议，原有习惯不受影响。
+- **Enter 照常发送。** 按 <kbd>↑</kbd>/<kbd>↓</kbd> 之前不会选中任何建议；`boom` 重写结果也必先进入预览弹窗，绝不自动发送。
 - **看到哪里，补到哪里。** 匹配当前会话所有历史页中的正文、表格单元格和代码块。
+- **零额外配置复用当前模型。** 提示词重写直接调用 OpenCode 原生 `session.generate`（首页自动降级），无需额外密钥，也不污染对话历史。
+- **保留原生附件标记。** 替换草稿时完整保留 `@file` 与图片等附件绑定，折叠粘贴块也会自动展开并可原生撤销。
 - **随时撤销。** 插入只需一步撤销，替换需要两步。
 - **只存本地。** 已保存的提示词不离开你的 OpenCode 配置，无需标题或文件夹。
 
 ## 按键
 
-输入三个英文字母或两个汉字即可查找建议。💬 从命中处补全对话片段；⭐ 插入完整的已保存提示词。
+输入三个英文字母或两个汉字即可查找建议，或在草稿末尾加空格输入 `boom` 触发重写。💬 从命中处补全对话片段；⭐ 插入完整的已保存提示词；✨ / 🔥 / 🚀 打开重写预览弹窗。
 
 | 操作 | 方式 |
 | --- | --- |
-| 选择并插入 | <kbd>↑</kbd>/<kbd>↓</kbd>，然后 <kbd>Enter</kbd> |
+| 选择并插入 / 执行 | <kbd>↑</kbd>/<kbd>↓</kbd>，然后 <kbd>Enter</kbd> |
 | 保存选中的建议 | <kbd>Ctrl</kbd>+<kbd>S</kbd> |
 | 关闭建议 | <kbd>Esc</kbd> |
 | 手动开关菜单 | <kbd>F12</kbd> |
+| 重写意识流草稿 | 末尾输入 `boom`（或命令面板 → **OCCO**），然后 <kbd>↑</kbd>/<kbd>↓</kbd> 与 <kbd>Enter</kbd> |
+| 应用 / 重试 / 放弃重写 | <kbd>Enter</kbd> 替换草稿（失败时重试）；<kbd>Esc</kbd> 中止或放弃 |
+| 预览中编辑或保存 | <kbd>Ctrl</kbd>+<kbd>E</kbd> 编辑（<kbd>Ctrl</kbd>+<kbd>R</kbd> 替换）；<kbd>Ctrl</kbd>+<kbd>S</kbd> 存库且不关闭弹窗 |
 | 保存当前草稿 | 命令面板 → **OCCO** → **Save current prompt**，再按 <kbd>Ctrl</kbd>+<kbd>S</kbd> |
 | 插入已保存的提示词 | 命令面板 → **OCCO** → **Open prompt library**，再按 <kbd>Ctrl</kbd>+<kbd>R</kbd> |
 

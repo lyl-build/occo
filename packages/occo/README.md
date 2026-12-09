@@ -15,8 +15,8 @@
 <p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a></p>
 
 <p align="center">
-  Tired of scrolling back to copy a reply? Tired of retyping the same prompts?<br>
-  <b>OCCO adds autocomplete to OpenCode, with suggestions from your current conversation and saved prompts.</b>
+  Tired of scrolling back to copy a reply, retyping the same prompts, or sending messy rough drafts?<br>
+  <b>OCCO adds autocomplete from your conversation and saved prompts—plus three-mode prompt rewriting with <code>boom</code>.</b>
 </p>
 
 ## Quick start
@@ -25,7 +25,7 @@
 opencode plugin add @lyl-build/occo
 ```
 
-Restart OpenCode, type a few characters, press <kbd>↓</kbd> to choose a suggestion, then <kbd>Enter</kbd> to insert it.
+Restart OpenCode, type a few characters, press <kbd>↓</kbd> to choose a suggestion, then <kbd>Enter</kbd> to insert it. Or finish a rough draft with a space and `boom` to rewrite it before sending.
 
 ## 💬 Reuse the conversation
 
@@ -39,23 +39,42 @@ Save prompts you reuse often. Next time, type the first few letters to autocompl
 
 [![Typing “review” offers three saved prompts with single-line, multiline and folded previews.](docs/library-en-framed.png)](docs/library-en.png)
 
+## ✨ Optimize prompts (`boom`)
+
+Write a rough draft and append `boom` after a space or newline to pin three rewrite options at the top of the menu. Press <kbd>↓</kbd> to choose a mode and <kbd>Enter</kbd> to generate:
+
+- **✨ Clarify & structure** — Clean up rough draft, keep exact scope.
+- **🔥 Deeper, not bigger** *(from `@felixrieseberg`)* — Raw sources, real tools & outside checks without expanding scope.
+- **🚀 Unreal, yet provable** *(from `@poteto`)* — 10x–100x leaps, radical cuts, property tests & formal invariants.
+
+[![Typing a rough draft ending in “boom” pins ✨ Clarify & structure, 🔥 Deeper, not bigger and 🚀 Unreal, yet provable at the top of the menu.](docs/optimize-en-framed.png)](docs/optimize-en.png)
+
+Results open in a preview dialog—never auto-sent—where you can press <kbd>Enter</kbd> to replace the draft, <kbd>Ctrl</kbd>+<kbd>E</kbd> to edit inline (<kbd>Ctrl</kbd>+<kbd>R</kbd> to replace), <kbd>Ctrl</kbd>+<kbd>S</kbd> to save to the library, or <kbd>Esc</kbd> to discard.
+
+[![The centered preview dialog shows the rewritten prompt with Discard, Edit, Save and Replace actions.](docs/optimize-preview-en-framed.png)](docs/optimize-preview-en.png)
+
 ## Why OCCO
 
-- **Enter still sends.** Nothing is selected until you press <kbd>↑</kbd>/<kbd>↓</kbd>, so your usual flow is untouched.
+- **Enter still sends.** Nothing is selected until you press <kbd>↑</kbd>/<kbd>↓</kbd>, and rewrites always open in a preview dialog—never auto-sent.
 - **Works where you read.** Matches prose, table cells and code blocks across every page of the current session.
+- **Uses your active OpenCode model.** Prompt rewriting runs through OpenCode's native `session.generate` (falling back on Home) with zero extra API keys and no chat-history clutter.
+- **Preserves native attachments.** Replacing a draft keeps `@file` and image attachment marks intact, and expands collapsed pasted blocks cleanly.
 - **Easy to undo.** An insertion is one undo step; a replacement is two.
 - **Stays local.** Saved prompts never leave your OpenCode configuration; no titles or folders to manage.
 
 ## Keys
 
-Type three English letters or two Chinese characters to get suggestions. 💬 completes conversation text from the match; ⭐ inserts a saved prompt in full.
+Type three English letters or two Chinese characters to get suggestions, or append `boom` after whitespace to rewrite a draft. 💬 completes conversation text from the match; ⭐ inserts a saved prompt in full; ✨ / 🔥 / 🚀 open the rewrite preview.
 
 | Action | How |
 | --- | --- |
-| Choose and insert | <kbd>↑</kbd>/<kbd>↓</kbd>, then <kbd>Enter</kbd> |
+| Choose and insert / run | <kbd>↑</kbd>/<kbd>↓</kbd>, then <kbd>Enter</kbd> |
 | Save the selected suggestion | <kbd>Ctrl</kbd>+<kbd>S</kbd> |
 | Close suggestions | <kbd>Esc</kbd> |
 | Open or close the menu manually | <kbd>F12</kbd> |
+| Rewrite rough draft | Append `boom` (or Command palette → **OCCO**), then <kbd>↑</kbd>/<kbd>↓</kbd> and <kbd>Enter</kbd> |
+| Apply / retry / discard rewrite | <kbd>Enter</kbd> to replace (or retry on error); <kbd>Esc</kbd> to cancel or discard |
+| Edit or save rewrite in preview | <kbd>Ctrl</kbd>+<kbd>E</kbd> to edit (<kbd>Ctrl</kbd>+<kbd>R</kbd> to replace); <kbd>Ctrl</kbd>+<kbd>S</kbd> to save without closing |
 | Save your draft | Command palette → **OCCO** → **Save current prompt**, then <kbd>Ctrl</kbd>+<kbd>S</kbd> |
 | Reuse a saved prompt | Command palette → **OCCO** → **Open prompt library**, then <kbd>Ctrl</kbd>+<kbd>R</kbd> |
 
