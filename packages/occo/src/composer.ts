@@ -28,16 +28,7 @@ export function snapshot(editor: TextareaRenderable, session: string | undefined
 }
 
 export function applyEdit(saved: Snapshot, current: Snapshot, edit: TextEdit) {
-  if (
-    saved.editor !== current.editor ||
-    saved.editor.isDestroyed ||
-    saved.session !== current.session ||
-    saved.text !== current.text ||
-    saved.cursor !== current.cursor ||
-    JSON.stringify(saved.selection) !== JSON.stringify(current.selection) ||
-    JSON.stringify(saved.marks) !== JSON.stringify(current.marks)
-  )
-    return "stale"
+  if (!sameSnapshot(saved, current)) return "stale"
   if (edit.start < 0 || edit.end < edit.start || edit.end > saved.text.length) return "range"
   if (
     saved.marks.some(
@@ -47,16 +38,61 @@ export function applyEdit(saved: Snapshot, current: Snapshot, edit: TextEdit) {
     )
   )
     return "protected"
-  const editor = current.editor
-  const start = editor.editBuffer.measureText(saved.text.slice(0, edit.start))
-  const end = editor.editBuffer.measureText(saved.text.slice(0, edit.end))
-  // Reject a JS index inside a grapheme, rather than silently rounding the edit.
-  if (editor.getTextRange(0, start).length !== edit.start || editor.getTextRange(0, end).length !== edit.end)
-    return "range"
-  if (start !== end) editor.setSelection(start, end)
-  if (start === end) editor.cursorOffset = start
-  editor.insertText(edit.text)
+  const range = measureRange(current.editor, saved.text, edit)
+  if (!range) return "range"
+  replaceRange(current.editor, range.start, range.end, edit.text)
   return "applied"
+}
+
+export function applyOptimized(saved: Snapshot, current: Snapshot, text: string) {
+  if (!sameSnapshot(saved, current)) return "stale"
+  const preserved = saved.marks.filter((mark) => mark.pasted === undefined).toSorted((a, b) => a.start - b.start)
+  if (preserved.some((mark, index) => index > 0 && mark.start < preserved[index - 1].end)) return "protected"
+  const edits = preserved.length
+    ? [
+        { start: 0, end: preserved[0].start, text: `${text}\n\n` },
+        ...preserved.slice(1).map((mark, index) => ({ start: preserved[index].end, end: mark.start, text: " " })),
+        { start: preserved.at(-1)!.end, end: saved.text.length, text: "" },
+      ]
+    : [{ start: 0, end: saved.text.length, text }]
+  const measured = edits
+    .filter((edit) => saved.text.slice(edit.start, edit.end) !== edit.text)
+    .toSorted((a, b) => b.start - a.start)
+    .map((edit) => measureRange(current.editor, saved.text, edit))
+  if (measured.some((item) => !item)) return "range"
+  measured.forEach((item) => replaceRange(current.editor, item!.start, item!.end, item!.text))
+  current.editor.clearSelection()
+  current.editor.cursorOffset = current.editor.editBuffer.measureText(text)
+  return "applied"
+}
+
+function sameSnapshot(saved: Snapshot, current: Snapshot) {
+  return (
+    saved.editor === current.editor &&
+    !saved.editor.isDestroyed &&
+    saved.session === current.session &&
+    saved.text === current.text &&
+    saved.cursor === current.cursor &&
+    JSON.stringify(saved.selection) === JSON.stringify(current.selection) &&
+    JSON.stringify(saved.marks) === JSON.stringify(current.marks)
+  )
+}
+
+function measureRange(editor: TextareaRenderable, source: string, edit: TextEdit) {
+  const start = editor.editBuffer.measureText(source.slice(0, edit.start))
+  const end = editor.editBuffer.measureText(source.slice(0, edit.end))
+  // Reject a JS index inside a grapheme, rather than silently rounding the edit.
+  if (editor.getTextRange(0, start).length !== edit.start || editor.getTextRange(0, end).length !== edit.end) return
+  return { start, end, text: edit.text }
+}
+
+function replaceRange(editor: TextareaRenderable, start: number, end: number, text: string) {
+  if (start !== end) editor.setSelection(start, end)
+  if (start === end) {
+    editor.clearSelection()
+    editor.cursorOffset = start
+  }
+  editor.insertText(text)
 }
 
 export function savedText(saved: Snapshot, selection = false) {
@@ -133,6 +169,10 @@ export function bindComposer(context: Context, input: SlotMap["prompt.footer"], 
     apply(saved: Snapshot, edit: TextEdit) {
       const value = current(true)
       return value ? applyEdit(saved, value, edit) : "stale"
+    },
+    applyOptimized(saved: Snapshot, text: string) {
+      const value = current(true)
+      return value ? applyOptimized(saved, value, text) : "stale"
     },
     dispose() {
       disposed = true

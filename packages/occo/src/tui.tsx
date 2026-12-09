@@ -7,6 +7,8 @@ import { prepare } from "./search"
 import { conversationHistory } from "./history"
 import { suggestions } from "./suggestions"
 import { libraryDialog } from "./library-dialog"
+import { optimizeDialog } from "./optimize-dialog"
+import { prepareOptimizeInput, type OptimizeMode } from "./optimize"
 import { copy } from "./copy"
 
 export default Plugin.define({
@@ -32,6 +34,24 @@ export default Plugin.define({
           text,
         }),
       )
+    }
+    const replace = (target: Snapshot, text: string) => {
+      if (!active) return
+      const result = active.composer.applyOptimized(target, text)
+      if (result !== "applied")
+        context.ui.toast.show({
+          title: copy.brand,
+          message: result === "protected" ? copy.protected : copy.optimizeStale,
+          variant: "warning",
+        })
+    }
+    const runOptimize = (mode: OptimizeMode, provided?: Snapshot, stripBoom = false) => {
+      const target = provided ?? active?.composer.current(true, true)
+      if (!target) return context.ui.toast.show({ title: copy.brand, message: copy.unavailable, variant: "warning" })
+      if (!prepareOptimizeInput(target, stripBoom).draft)
+        return context.ui.toast.show({ title: copy.brand, message: copy.noTextToOptimize, variant: "warning" })
+      active?.menu.close(true)
+      optimizeDialog(context, library, target, mode, stripBoom, replace, lifetime.signal)
     }
     const save = (selection = false) => {
       const target = active?.composer.current(true, true)
@@ -72,6 +92,27 @@ export default Plugin.define({
           },
         },
         {
+          id: "occo.optimize",
+          title: copy.optimizeCurrent,
+          group: copy.brand,
+          palette: true,
+          run: () => runOptimize("clarify", undefined, true),
+        },
+        {
+          id: "occo.deepen",
+          title: copy.deepenCurrent,
+          group: copy.brand,
+          palette: true,
+          run: () => runOptimize("deeper", undefined, true),
+        },
+        {
+          id: "occo.ambitious",
+          title: copy.ambitiousCurrent,
+          group: copy.brand,
+          palette: true,
+          run: () => runOptimize("ambitious", undefined, true),
+        },
+        {
           id: "occo.automatic",
           title: library.state.automaticSuggestions ? copy.disable : copy.enable,
           group: copy.brand,
@@ -98,6 +139,7 @@ export default Plugin.define({
           () => library.state.automaticSuggestions,
           (text) => libraryDialog(context, library, composer.current(true, true), insert, lifetime.signal).save(text),
           history,
+          (mode, target) => runOptimize(mode, target, true),
         )
         refresh = () => {
           if (composer.current(true)) active = { composer, menu }

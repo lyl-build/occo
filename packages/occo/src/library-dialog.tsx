@@ -1,8 +1,9 @@
 import type { Context } from "@opencode/plugin/tui/context"
 import type { TextareaRenderable, ScrollBoxRenderable } from "@opentui/core"
-import { createSignal, For, onCleanup, onMount, Show } from "solid-js"
-import { useTerminalDimensions, type JSX } from "@opentui/solid"
+import { createSignal, onCleanup, onMount, Show } from "solid-js"
+import { useTerminalDimensions } from "@opentui/solid"
 import { copy } from "./copy"
+import { DialogBody, DialogFooter, DialogHeader, closeOnAbort } from "./dialog"
 import type { Library, SavedPrompt } from "./library"
 import { prepare, rank } from "./search"
 import { formatTime } from "./suggestions"
@@ -47,7 +48,7 @@ export function libraryDialog(
       }))
       return (
         <DialogBody context={context} narrow={narrow()}>
-          <Header context={context} title={copy.preview} close={() => void browse()} />
+          <DialogHeader context={context} title={copy.preview} close={() => void browse()} />
           <box
             border={["left"]}
             borderStyle="heavy"
@@ -76,7 +77,7 @@ export function libraryDialog(
               copy.savedAt(formatTime(prompt.updatedAt, new Date())),
             ].join(" · ")}
           </text>
-          <Footer
+          <DialogFooter
             context={context}
             narrow={narrow()}
             left={[
@@ -274,7 +275,7 @@ export function promptForm(
         })
         return (
           <DialogBody context={context} narrow={narrow()}>
-            <Header context={context} title={title} close={cancel} />
+            <DialogHeader context={context} title={title} close={cancel} />
             <box
               border={["left"]}
               borderStyle="heavy"
@@ -323,7 +324,7 @@ export function promptForm(
             >
               <text fg={dialog.text.feedback.error.base}>{error()}</text>
             </Show>
-            <Footer
+            <DialogFooter
               context={context}
               narrow={narrow()}
               left={[
@@ -360,76 +361,4 @@ export function promptForm(
     )
   }
   show()
-}
-
-type Action = { title: string; key?: string; run: () => void; disabled?: boolean }
-
-// Custom dialogs mirror the host's default dialog chrome: plain title, 4-column inset (2 when narrow), no top padding of their own.
-function DialogBody(props: { context: Context; narrow: boolean; children: JSX.Element }) {
-  return (
-    <box
-      paddingLeft={props.narrow ? 2 : 4}
-      paddingRight={props.narrow ? 2 : 4}
-      gap={1}
-      backgroundColor={props.context.theme.surface("dialog").background.base}
-    >
-      {props.children}
-    </box>
-  )
-}
-
-function Header(props: { context: Context; title: string; close: () => void }) {
-  const dialog = props.context.theme.surface("dialog")
-  return (
-    <box flexDirection="row" justifyContent="space-between" gap={2} flexShrink={0}>
-      <text fg={dialog.text.base} wrapMode="none" truncate>
-        {props.title}
-      </text>
-      <text onMouseUp={props.close} fg={dialog.text.muted} flexShrink={0}>
-        esc
-      </text>
-    </box>
-  )
-}
-
-function Footer(props: { context: Context; narrow: boolean; left: Action[]; right: Action[] }) {
-  const dialog = props.context.theme.surface("dialog")
-  const group = (actions: Action[]) => (
-    <box flexDirection={props.narrow ? "column" : "row"} gap={props.narrow ? 0 : 2} flexShrink={0}>
-      <For each={actions}>
-        {(action) => (
-          <text onMouseUp={() => !action.disabled && action.run()} wrapMode="none" flexShrink={0}>
-            <span style={{ fg: action.disabled ? dialog.text.muted : dialog.text.base }}>{action.title}</span>
-            <Show when={action.key}>
-              <span style={{ fg: dialog.text.muted }}> {action.key}</span>
-            </Show>
-          </text>
-        )}
-      </For>
-    </box>
-  )
-  // The band bleeds to the dialog edges like the host footer; primary actions sit on the right.
-  return (
-    <box
-      flexDirection={props.narrow ? "column" : "row"}
-      justifyContent="space-between"
-      flexShrink={0}
-      marginLeft={props.narrow ? -2 : -4}
-      marginRight={props.narrow ? -2 : -4}
-      paddingLeft={props.narrow ? 2 : 4}
-      paddingRight={props.narrow ? 2 : 4}
-      paddingTop={1}
-      paddingBottom={1}
-      backgroundColor={dialog.background.raised.high}
-    >
-      {group(props.left)}
-      {group(props.right)}
-    </box>
-  )
-}
-
-function closeOnAbort(context: Context, signal: AbortSignal) {
-  const close = () => context.ui.dialog.clear()
-  signal.addEventListener("abort", close, { once: true })
-  return () => signal.removeEventListener("abort", close)
 }

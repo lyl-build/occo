@@ -2,6 +2,7 @@ import { expect, test } from "bun:test"
 import { RGBA, TextAttributes, type StyledText } from "@opentui/core"
 import { complete, prepare, displayHits } from "../src/search"
 import {
+  optimizePreview,
   preview,
   shiftLightness,
   suggestionFooter,
@@ -9,6 +10,7 @@ import {
   suggestionWindow,
   formatTime,
 } from "../src/suggestions"
+import { copy } from "../src/copy"
 
 const text = (lines: StyledText[]) => lines.map((line) => line.chunks.map((chunk) => chunk.text).join(""))
 function saved(body: string, query = "") {
@@ -51,43 +53,50 @@ test("lightness shifts change only HSL lightness", () => {
 test("footer separates actions from position and history state", () => {
   expect(suggestionFooter(100, -1, 26, "ready")).toEqual({
     left: [
-      { key: "↑↓", label: "Select", action: "select" },
-      { key: "esc", label: "Close", action: "close" },
+      { key: "↑↓", label: "select", action: "select" },
+      { key: "esc", label: "close", action: "close" },
     ],
     right: { text: "26", kind: "ready" },
   })
   expect(suggestionFooter(100, -1, 1, "ready")).toEqual({
     left: [
-      { key: "↑↓", label: "Select", action: "select" },
-      { key: "esc", label: "Close", action: "close" },
+      { key: "↑↓", label: "select", action: "select" },
+      { key: "esc", label: "close", action: "close" },
     ],
     right: undefined,
   })
   expect(suggestionFooter(100, -1, 0, "ready")).toEqual({
-    left: [{ key: "esc", label: "Close", action: "close" }],
+    left: [{ key: "esc", label: "close", action: "close" }],
     right: undefined,
   })
   expect(suggestionFooter(100, 2, 26, "ready")).toEqual({
     left: [
-      { key: "enter", label: "Insert", action: "insert" },
-      { key: "ctrl+s", label: "Save", action: "save" },
-      { key: "esc", label: "Close", action: "close" },
+      { key: "enter", label: "insert", action: "insert" },
+      { key: "ctrl+s", label: "save", action: "save" },
+      { key: "esc", label: "close", action: "close" },
     ],
     right: { text: "↑↓ 3/26", kind: "ready" },
   })
   expect(suggestionFooter(100, 0, 1, "ready").right).toBeUndefined()
   expect(suggestionFooter(100, 0, 0, "ready")).toEqual({
-    left: [{ key: "esc", label: "Close", action: "close" }],
+    left: [{ key: "esc", label: "close", action: "close" }],
     right: undefined,
   })
   expect(suggestionFooter(100, 2, 26, "loading").right?.text).toBe("Loading history…")
-  expect(suggestionFooter(100, 2, 26, "failed").right?.text).toBe("History incomplete · esc → F12")
-  expect(suggestionFooter(100, -1, 26, "failed").right?.text).toBe("History incomplete · esc → F12")
+  expect(suggestionFooter(100, 2, 26, "failed").right?.text).toBe("History incomplete · esc → f12")
+  expect(suggestionFooter(100, -1, 26, "failed").right?.text).toBe("History incomplete · esc → f12")
   expect(suggestionFooter(56, 2, 26, "failed").left.some((item) => item.action === "save")).toBe(true)
   expect(suggestionFooter(56, 2, 26, "failed").right?.text).toBe("History incomplete")
   expect(suggestionFooter(36, 2, 26, "failed").left.map((item) => item.key)).toEqual(["enter", "esc"])
   expect(suggestionFooter(36, 2, 26, "failed").right?.text).toBe("History incomplete")
   expect(suggestionFooter(22, 2, 26, "failed").right?.text).toBe("Incomplete")
+  expect(suggestionFooter(100, 0, 3, "ready", "optimize")).toEqual({
+    left: [
+      { key: "enter", label: "optimize", action: "insert" },
+      { key: "esc", label: "close", action: "close" },
+    ],
+    right: { text: "↑↓ 1/3", kind: "ready" },
+  })
 })
 
 test("footer fits every boundary without splitting labels or changing action order", () => {
@@ -115,6 +124,17 @@ test("footer fits every boundary without splitting labels or changing action ord
         }
       }
     }
+  }
+  for (let width = 0; width <= 100; width++) {
+    const footer = suggestionFooter(width, 0, 3, "ready", "optimize")
+    const content = [
+      ...footer.left.map((item) => item.key + (item.label ? ` ${item.label}` : "")),
+      ...(footer.right ? [footer.right.text] : []),
+    ].join("  ")
+    expect(Bun.stringWidth(content)).toBeLessThanOrEqual(width)
+    expect(content).not.toContain("\n")
+    expect(footer.left.some((item) => item.action === "save")).toBe(false)
+    if (width >= 5) expect(footer.left[0]?.action).toBe("insert")
   }
 })
 
@@ -278,4 +298,27 @@ test("timestamps use local absolute dates without a source prefix", () => {
   expect(formatTime(new Date(2026, 10, 14, 14, 32).getTime(), now)).toBe("11-14 14:32")
   expect(formatTime(new Date(2025, 0, 2, 14, 32).getTime(), now)).toBe("2025-01-02 14:32")
   expect(formatTime(NaN, now)).toBe("")
+})
+
+test("optimize preview aligns mode descriptions into a shared column and truncates safely", () => {
+  const muted = RGBA.fromInts(128, 128, 128)
+  const rows = [
+    { title: copy.optimizeTitle, detail: copy.optimizeDetail },
+    { title: copy.deepenTitle, detail: copy.deepenDetail },
+    { title: copy.ambitiousTitle, detail: copy.ambitiousDetail },
+  ]
+  const rendered = rows.map((row) => optimizePreview(row, 80, { muted })[0])
+  const starts = rendered.map((line, index) => line.chunks.map((chunk) => chunk.text).join("").indexOf(rows[index].detail))
+  expect(new Set(starts).size).toBe(1)
+  expect(starts[0]).toBe(22)
+  rendered.forEach((line, index) => {
+    expect(line.chunks.slice(0, rows[index].title.length).every((chunk) => chunk.attributes === TextAttributes.BOLD)).toBe(true)
+    expect(line.chunks.at(-1)?.fg).toBe(muted)
+  })
+  for (const width of [0, 10, 22, 35, 80]) {
+    for (const row of rows) {
+      const line = text(optimizePreview(row, width, { muted }))[0]
+      expect(Bun.stringWidth(line)).toBeLessThanOrEqual(width)
+    }
+  }
 })

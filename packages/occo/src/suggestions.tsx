@@ -5,6 +5,50 @@ import { type bindComposer, type Snapshot } from "./composer"
 import { automatic, queries, complete, displayHits, type Completion, type prepare } from "./search"
 import type { conversationHistory } from "./history"
 import { copy } from "./copy"
+import { detectBoom, type OptimizeMode } from "./optimize"
+
+type OptimizeRow = {
+  kind: "optimize"
+  id: string
+  mode: OptimizeMode
+  icon: string
+  title: string
+  detail: string
+  source: string
+}
+type MenuRow = OptimizeRow | { kind: "completion"; id: string; item: Completion }
+
+const OPTIMIZE_ROWS: readonly OptimizeRow[] = [
+  {
+    kind: "optimize",
+    id: "optimize:clarify",
+    mode: "clarify",
+    icon: "✨",
+    title: copy.optimizeTitle,
+    detail: copy.optimizeDetail,
+    source: "",
+  },
+  {
+    kind: "optimize",
+    id: "optimize:deeper",
+    mode: "deeper",
+    icon: "🔥",
+    title: copy.deepenTitle,
+    detail: copy.deepenDetail,
+    source: copy.deepenSource,
+  },
+  {
+    kind: "optimize",
+    id: "optimize:ambitious",
+    mode: "ambitious",
+    icon: "🚀",
+    title: copy.ambitiousTitle,
+    detail: copy.ambitiousDetail,
+    source: copy.ambitiousSource,
+  },
+]
+const OPTIMIZE_TITLE_WIDTH = Math.max(...OPTIMIZE_ROWS.map((row) => Bun.stringWidth(row.title)))
+const OPTIMIZE_SOURCE_WIDTH = Math.max(...OPTIMIZE_ROWS.map((row) => Bun.stringWidth(row.source)))
 
 export function suggestions(
   context: Context,
@@ -13,6 +57,7 @@ export function suggestions(
   enabled: () => boolean,
   save: (text: string) => void,
   history: Pick<ReturnType<typeof conversationHistory>, "status" | "retry">,
+  optimize: (mode: OptimizeMode, target: Snapshot) => void,
 ) {
   const [open, setOpen] = createSignal(false)
   const colors = createMemo(() => {
@@ -40,7 +85,8 @@ export function suggestions(
   let timer: ReturnType<typeof setTimeout> | undefined
   let cooldown = 0
   let snapshot: Snapshot | undefined
-  let results: Completion[] = []
+  let results: MenuRow[] = []
+  let hasBoom = false
   let selected = -1
   let manual = false
   let disposed = false
@@ -74,16 +120,24 @@ export function suggestions(
     const contentWidth = width - 2 - 3 - 2
     const clockWidth = Math.max(0, Math.min(timeColumns, contentWidth - 1 - 12))
     const bodyWidth = Math.max(1, contentWidth - (clockWidth ? clockWidth + 1 : 0))
-    const key = `${bodyWidth}:${budget}`
+    // Keep at least 32 description columns before showing the right-hand attribution column.
+    const sourceWidth =
+      contentWidth >= OPTIMIZE_TITLE_WIDTH + 2 + 32 + 1 + OPTIMIZE_SOURCE_WIDTH ? OPTIMIZE_SOURCE_WIDTH : 0
+    const optimizeBodyWidth = Math.max(1, contentWidth - (sourceWidth ? sourceWidth + 1 : 0))
+    const key = `${bodyWidth}:${optimizeBodyWidth}:${budget}`
     if (key !== layoutKey) layouts.clear()
     layoutKey = key
     const lines = (index: number) => {
       const cached = layouts.get(index)
       if (cached) return cached
-      const value = preview(results[index], bodyWidth, Math.min(3, budget), {
-        muted: colors().muted,
-        highlight: colors().highlight,
-      })
+      const row = results[index]
+      const value =
+        row.kind === "optimize"
+          ? optimizePreview(row, optimizeBodyWidth, { muted: colors().muted })
+          : preview(row.item, bodyWidth, Math.min(3, budget), {
+              muted: colors().muted,
+              highlight: colors().highlight,
+            })
       layouts.set(index, value)
       return value
     }
@@ -110,14 +164,16 @@ export function suggestions(
       )
       popup.add(empty)
     }
-    results.slice(view.start, view.end).forEach((item, index) => {
+    results.slice(view.start, view.end).forEach((entry, index) => {
       const position = view.start + index
       const highlighted = selected === position
       const content = highlighted
-        ? preview(item, bodyWidth, Math.min(3, budget), {
-            muted: colors().selectedMuted,
-            highlight: colors().highlight,
-          })
+        ? entry.kind === "optimize"
+          ? optimizePreview(entry, optimizeBodyWidth, { muted: colors().selectedMuted })
+          : preview(entry.item, bodyWidth, Math.min(3, budget), {
+              muted: colors().selectedMuted,
+              highlight: colors().highlight,
+            })
         : lines(position)
       const row = new BoxRenderable(context.renderer, {
         id: `occo.candidate.${position}`,
@@ -141,7 +197,7 @@ export function suggestions(
       })
       row.add(
         new TextRenderable(context.renderer, {
-          content: item.entry.saved ? "⭐" : "💬",
+          content: entry.kind === "optimize" ? entry.icon : entry.item.entry.saved ? "⭐" : "💬",
           width: 2,
           height: 1,
           flexShrink: 0,
@@ -158,7 +214,7 @@ export function suggestions(
             ]),
           ),
           height: content.length,
-          width: bodyWidth,
+          width: entry.kind === "optimize" ? optimizeBodyWidth : bodyWidth,
           marginLeft: 1,
           flexShrink: 0,
           wrapMode: "none",
@@ -167,10 +223,25 @@ export function suggestions(
           fg: colors().text,
         }),
       )
-      if (clockWidth)
+      if (entry.kind === "optimize" && sourceWidth && entry.source)
         row.add(
           new TextRenderable(context.renderer, {
-            content: fitChunks([{ text: formatTime(item.entry.time, now), __isChunk: true }], clockWidth)
+            content: entry.source,
+            width: sourceWidth,
+            marginLeft: 1,
+            height: 1,
+            flexShrink: 0,
+            wrapMode: "none",
+            truncate: true,
+            selectable: false,
+            textAlign: "left",
+            fg: highlighted ? colors().selectedMuted : colors().muted,
+          }),
+        )
+      if (entry.kind === "completion" && clockWidth)
+        row.add(
+          new TextRenderable(context.renderer, {
+            content: fitChunks([{ text: formatTime(entry.item.entry.time, now), __isChunk: true }], clockWidth)
               .map((chunk) => chunk.text)
               .join(""),
             width: clockWidth,
@@ -210,7 +281,8 @@ export function suggestions(
       backgroundColor: colors().footerBackground,
     })
     controls.add(rail(1, colors().rail))
-    const footer = suggestionFooter(width - 4, selected, results.length, history.status())
+    const footerMode = selected >= 0 && results[selected]?.kind === "optimize" ? "optimize" : "insert"
+    const footer = suggestionFooter(width - 4, selected, results.length, history.status(), footerMode)
     footer.left.forEach((action) =>
       controls.add(
         new TextRenderable(context.renderer, {
@@ -289,25 +361,34 @@ export function suggestions(
   function show() {
     const current = composer.current()
     if (!current) return close()
-    const previous = selected >= 0 ? results[selected]?.entry.id : undefined
+    const boom = detectBoom(current.text, current.cursor, current.marks)
+    const previous = selected >= 0 ? results[selected]?.id : undefined
     const changed =
       !open() ||
       !snapshot ||
       snapshot.session !== current.session ||
+      hasBoom !== Boolean(boom) ||
       JSON.stringify(queries(snapshot.text, snapshot.cursor)) !== JSON.stringify(queries(current.text, current.cursor))
+    hasBoom = Boolean(boom)
     snapshot = current
-    results = complete(items(), current, manual)
+    const completions: MenuRow[] = complete(items(), current, manual).map((item) => ({
+      kind: "completion",
+      id: item.entry.id,
+      item,
+    }))
+    results = [...(boom ? OPTIMIZE_ROWS : []), ...completions]
     layouts.clear()
     now = new Date()
-    timeColumns = results.reduce((width, item) => {
-      const date = new Date(item.entry.time)
+    timeColumns = results.reduce((width, row) => {
+      if (row.kind !== "completion") return width
+      const date = new Date(row.item.entry.time)
       if (!Number.isFinite(date.getTime())) return width
       return Math.max(
         width,
         date.getFullYear() !== now.getFullYear() ? 16 : date.toDateString() !== now.toDateString() ? 11 : 5,
       )
     }, 0)
-    const retained = previous ? results.findIndex((item) => item.entry.id === previous) : -1
+    const retained = previous ? results.findIndex((item) => item.id === previous) : -1
     selected = changed ? -1 : retained
     if (changed) first = 0
     if (!manual && !results.length) return close()
@@ -339,11 +420,15 @@ export function suggestions(
   }
 
   function accept() {
-    const item = results[selected]
+    const entry = results[selected]
     const target = snapshot
-    if (!item || !target) return
+    if (!entry || !target) return
     close(true)
-    const result = composer.apply(target, item.edit)
+    if (entry.kind === "optimize") {
+      optimize(entry.mode, target)
+      return
+    }
+    const result = composer.apply(target, entry.item.edit)
     if (result !== "applied")
       context.ui.toast.show({
         title: copy.brand,
@@ -353,10 +438,10 @@ export function suggestions(
   }
 
   function saveSelected() {
-    const item = results[selected]
-    if (!item) return
+    const entry = results[selected]
+    if (!entry || entry.kind !== "completion") return
     close(true)
-    save(item.entry.text)
+    save(entry.item.entry.text)
   }
 
   context.keymap.layer(() => ({
@@ -394,7 +479,7 @@ export function suggestions(
       {
         bind: "ctrl+s",
         run() {
-          if (selected < 0) return false
+          if (selected < 0 || results[selected]?.kind !== "completion") return false
           saveSelected()
         },
       },
@@ -491,19 +576,22 @@ export function suggestionFooter(
   selected: number,
   total: number,
   status: "loading" | "ready" | "failed",
+  mode: "insert" | "optimize" = "insert",
 ) {
   const hasSelection = total > 0 && selected >= 0
   const actions = [
     ...(hasSelection
-      ? [
-          { key: "enter", label: copy.insert, action: "insert" as const },
-          { key: "ctrl+s", label: copy.save, action: "save" as const },
-        ]
+      ? mode === "optimize"
+        ? [{ key: "enter", label: copy.optimizeAction, action: "insert" as const }]
+        : [
+            { key: "enter", label: copy.insert, action: "insert" as const },
+            { key: "ctrl+s", label: copy.save, action: "save" as const },
+          ]
       : total
         ? [{ key: "↑↓", label: copy.select, action: "select" as const }]
         : []),
     { key: "esc", label: copy.close, action: "close" as const },
-  ]
+  ].map((item) => ({ ...item, label: item.label.toLowerCase() }))
   const primary = actions.filter((item) => item.action !== "save")
   const compact = primary.map((item) => ({ ...item, label: "" }))
   const right =
@@ -556,6 +644,25 @@ export function suggestionFooter(
         ].join("  "),
       ) <= Math.max(0, width),
   )!
+}
+
+export function optimizePreview(
+  row: Pick<OptimizeRow, "title" | "detail">,
+  width: number,
+  style: { muted: RGBA },
+) {
+  const gap = Math.max(2, OPTIMIZE_TITLE_WIDTH - Bun.stringWidth(row.title) + 2)
+  return [
+    new StyledText(
+      fitChunks(
+        [
+          { text: row.title, __isChunk: true, attributes: TextAttributes.BOLD },
+          { text: " ".repeat(gap) + row.detail, __isChunk: true, fg: style.muted },
+        ],
+        width,
+      ),
+    ),
+  ]
 }
 
 const graphemes = new Intl.Segmenter("en", { granularity: "grapheme" })

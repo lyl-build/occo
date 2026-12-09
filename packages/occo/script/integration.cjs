@@ -1,3 +1,4 @@
+const http = require("node:http")
 const fs = require("node:fs")
 const path = require("node:path")
 const { pathToFileURL } = require("node:url")
@@ -98,29 +99,129 @@ fs.writeFileSync(
     theme: { mode: "dark" },
   }),
 )
-fs.writeFileSync(
-  path.join(root, "config", "opencode", "opencode.json"),
-  JSON.stringify({
-    $schema: "https://opencode.ai/v2/config.json",
-    update: "disable",
-    providers: {
-      [screenshots ? "occo-demo" : "occo-test"]: {
-        package: "@ai-sdk/openai-compatible",
-        settings: {
-          baseURL: "http://127.0.0.1:1/v1",
-          apiKey: "local-test-only",
-          timeout: 100,
-        },
-        models: {
-          fixture: {
-            name: screenshots ? "Offline demo" : "occo fixture",
-            limit: { context: 8192, output: 512 },
+const useOptimizeServer =
+  !process.argv.includes("--multiline") && !process.argv.includes("--ui") && !direct && !process.argv.includes("--history")
+let failOnceCount = 0
+const optimizeRequests = []
+const enOptimizeOutput = [
+  "Audit raw retry-queue timers to fix races between overlapping saves:",
+  "",
+  "1. Trace every schedule, cancel, and timer callback path in source.",
+  "2. Guard callbacks with a monotonic generation token for stale runs.",
+  "3. Verify overlapping saves, late errors, and teardown via fake timers.",
+].join("\n")
+const zhOptimizeOutput = [
+  "直接审计重试队列定时器源码，消除连续保存竞态：",
+  "",
+  "1. 梳理每次入队、取消与回调路径，排查残留定时器。",
+  "2. 引入单调请求代际标识，确保过期回调直接空操作。",
+  "3. 用虚拟时钟验证并发保存、延迟失败与退出清理边界。",
+].join("\n")
+const optimizeServer = useOptimizeServer
+  ? http.createServer((req, res) => {
+      const chunks = []
+      req.on("data", (chunk) => chunks.push(chunk))
+      req.on("end", () => {
+        const raw = Buffer.concat(chunks).toString("utf8")
+        if (!req.url?.includes("/chat/completions") || !raw.includes("You are a prompt editor.")) {
+          res.writeHead(400, { "content-type": "application/json" })
+          res.end(JSON.stringify({ error: { message: "non-optimize request" } }))
+          return
+        }
+        const payload = JSON.parse(raw)
+        optimizeRequests.push(payload)
+        const reply = () => {
+          if (raw.includes("FAIL_ONCE") && failOnceCount === 0) {
+            failOnceCount++
+            res.writeHead(400, { "content-type": "application/json" })
+            res.end(JSON.stringify({ error: { message: "Injected optimizer failure" } }))
+            return
+          }
+          const content =
+            screenshots && raw.includes("帮我改下重试队列竞态")
+              ? `<analysis>Hidden step 1-4 analysis</analysis>\n<rewritten_prompt>${zhOptimizeOutput}</rewritten_prompt>`
+              : screenshots && raw.includes("fix the retry queue race")
+                ? `<analysis>Hidden step 1-4 analysis</analysis>\n<rewritten_prompt>${enOptimizeOutput}</rewritten_prompt>`
+                : raw.includes("deeper—not broader")
+                  ? "<analysis>Hidden step 1-4 analysis</analysis>\n<rewritten_prompt>Deepened prompt output</rewritten_prompt>"
+                  : raw.includes("step-change outcome")
+                    ? "<rewritten_prompt>Ambitious prompt output</rewritten_prompt>"
+                    : "<rewritten_prompt>Clarified prompt output</rewritten_prompt>"
+          if (payload.stream) {
+            res.writeHead(200, {
+              "content-type": "text/event-stream",
+              "cache-control": "no-cache",
+              connection: "keep-alive",
+            })
+            res.write(
+              `data: ${JSON.stringify({
+                id: "chatcmpl-fixture",
+                object: "chat.completion.chunk",
+                created: 0,
+                model: "fixture",
+                choices: [{ index: 0, delta: { role: "assistant", content }, finish_reason: null }],
+              })}\n\n`,
+            )
+            res.write(
+              `data: ${JSON.stringify({
+                id: "chatcmpl-fixture",
+                object: "chat.completion.chunk",
+                created: 0,
+                model: "fixture",
+                choices: [{ index: 0, delta: {}, finish_reason: "stop" }],
+              })}\n\n`,
+            )
+            res.end("data: [DONE]\n\n")
+            return
+          }
+          res.writeHead(200, { "content-type": "application/json" })
+          res.end(
+            JSON.stringify({
+              id: "chatcmpl-fixture",
+              object: "chat.completion",
+              created: 0,
+              model: "fixture",
+              choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }],
+              usage: { prompt_tokens: 10, completion_tokens: 10, total_tokens: 20 },
+            }),
+          )
+        }
+        if (raw.includes("DELAY_ABORT")) {
+          const timer = setTimeout(reply, 3500)
+          req.on("close", () => clearTimeout(timer))
+          return
+        }
+        reply()
+      })
+    })
+  : undefined
+function writeHostConfig(fixturePort = 1) {
+  fs.writeFileSync(
+    path.join(root, "config", "opencode", "opencode.json"),
+    JSON.stringify({
+      $schema: "https://opencode.ai/v2/config.json",
+      update: "disable",
+      ...(useOptimizeServer ? { model: `${screenshots ? "occo-demo" : "occo-test"}/fixture` } : {}),
+      providers: {
+        [screenshots ? "occo-demo" : "occo-test"]: {
+          package: "@ai-sdk/openai-compatible",
+          settings: {
+            baseURL: `http://127.0.0.1:${fixturePort}/v1`,
+            apiKey: "local-test-only",
+            timeout: useOptimizeServer ? 5000 : 100,
+          },
+          models: {
+            fixture: {
+              name: screenshots ? "Offline demo" : "occo fixture",
+              limit: { context: 8192, output: 512 },
+            },
           },
         },
       },
-    },
-  }),
-)
+    }),
+  )
+}
+if (!optimizeServer) writeHostConfig()
 fs.writeFileSync(path.join(root, "control.json"), JSON.stringify({ seq: 0, cmd: "inspect" }))
 fs.writeFileSync(path.join(root, "result.json"), "{}")
 if (!direct) {
@@ -218,28 +319,9 @@ function terminal(action, ...args) {
     )
   throw new Error(`Screenshot capture is not supported on ${process.platform}.`)
 }
-const child = screenshots
-  ? {
-      write(data) {
-        const text = data.replace(/^\x1b\[200~/, "").replace(/\x1b\[201~$/, "")
-        terminal("input", "-TextBase64", Buffer.from(text).toString("base64"))
-      },
-    }
-  : pty.spawn(process.env.OPENCODE_BIN || "opencode", ["--standalone"], {
-      name: "xterm-256color",
-      cols: 110,
-      rows: 40,
-      cwd: root,
-      env,
-    })
+let child
 const additional = []
 let exited = false
-if (!screenshots) {
-  child.onData((data) => fs.appendFileSync(path.join(root, "terminal.txt"), data))
-  child.onExit(() => {
-    exited = true
-  })
-}
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 let seq = 0
 async function command(cmd, values = {}, directory = root) {
@@ -287,7 +369,10 @@ async function capture(name) {
   }
   fs.writeFileSync(path.join(root, `${name}.txt`), value.frame)
   fs.writeFileSync(path.join(root, `${name}.json`), JSON.stringify(value, null, 2))
-  if (screenshots && (/^(conversation|library)-(en|zh)$/.test(name) || name.startsWith("ui-")))
+  if (
+    screenshots &&
+    (/^(conversation|library|optimize|optimize-preview)-(en|zh)$/.test(name) || name.startsWith("ui-"))
+  )
     terminal("capture", "-Output", path.join(root, `${name}.png`))
   return value
 }
@@ -363,6 +448,30 @@ const historyFixture = {
   historySize: 240,
 }
 async function main() {
+  if (optimizeServer) {
+    await new Promise((resolve) => optimizeServer.listen(0, "127.0.0.1", resolve))
+    writeHostConfig(optimizeServer.address().port)
+  }
+  child = screenshots
+    ? {
+        write(data) {
+          const text = data.replace(/^\x1b\[200~/, "").replace(/\x1b\[201~$/, "")
+          terminal("input", "-TextBase64", Buffer.from(text).toString("base64"))
+        },
+      }
+    : pty.spawn(process.env.OPENCODE_BIN || "opencode", ["--standalone"], {
+        name: "xterm-256color",
+        cols: 110,
+        rows: 40,
+        cwd: root,
+        env,
+      })
+  if (!screenshots) {
+    child.onData((data) => fs.appendFileSync(path.join(root, "terminal.txt"), data))
+    child.onExit(() => {
+      exited = true
+    })
+  }
   if (screenshots)
     console.log(
       terminal(
@@ -406,6 +515,12 @@ async function main() {
         context: "The Save guard is ready. What next?",
         response: "Check error handling and retries.\n\nThen add focused tests.",
         savedQuery: "review",
+        optimizeSession: "Refactor retry logic",
+        optimizeQuestion: "Why do duplicate retries still slip through?",
+        optimizeAnswer: "The backoff timer isn't cancelled when a new save starts.\n\nWe can refactor the retry queue next.",
+        optimizeDraft: "fix the retry queue race so new saves cancel old timers also check edge cases and tests boom",
+        optimizeFirstLine: "Audit raw retry-queue timers",
+        optimizeOutput: enOptimizeOutput,
       },
       {
         language: "zh",
@@ -422,6 +537,12 @@ async function main() {
         context: "保存防重逻辑已完成，下一步做什么？",
         response: "重点检查异常处理和失败重试。\n\n再补充对应的测试。",
         savedQuery: "审查",
+        optimizeSession: "重构重试逻辑",
+        optimizeQuestion: "为什么重复重试还是会漏过去？",
+        optimizeAnswer: "新的保存开始时没有取消旧的退避计时器。\n\n下一步可以重构重试队列。",
+        optimizeDraft: "帮我改下重试队列竞态，新保存进来取消旧定时器，顺便看看边界情况补下测试 boom",
+        optimizeFirstLine: "直接审计重试队列定时器源码",
+        optimizeOutput: zhOptimizeOutput,
       },
     ]
     for (const example of examples) {
@@ -447,7 +568,7 @@ async function main() {
       child.write(`\x1b[200~${example.prefix}${example.query}\x1b[201~`)
       const conversationUnselected = await capture(`conversation-${example.language}-unselected`)
       assertSuggestionColors(conversationUnselected, -1)
-      assert.match(conversationUnselected.frame, /↑↓ Select/)
+      assert.match(conversationUnselected.frame, /↑↓ select/)
       child.write("\x1b[B")
       const conversation = await capture(`conversation-${example.language}`)
       assert.equal(conversation.layout.filter((menu) => menu.visible).length, 1)
@@ -486,7 +607,7 @@ async function main() {
       child.write(`\x1b[200~${example.savedQuery}\x1b[201~`)
       const savedUnselected = await capture(`library-${example.language}-unselected`)
       assertSuggestionColors(savedUnselected, -1)
-      assert.match(savedUnselected.frame, /↑↓ Select/)
+      assert.match(savedUnselected.frame, /↑↓ select/)
       child.write("\x1b[B")
       const saved = await capture(`library-${example.language}`)
       assert.equal(saved.layout.filter((menu) => menu.visible).length, 1)
@@ -512,6 +633,86 @@ async function main() {
       assert.deepEqual(
         (await command("messages")).map((message) => message.id),
         contextMessages.map((message) => message.id),
+      )
+
+      await command("session", { text: example.optimizeSession })
+      await command("conversation", {
+        question: example.optimizeQuestion,
+        text: example.optimizeAnswer,
+      })
+      await command("onlyTab")
+      await sleep(3500)
+      const optimizeMessages = await command("messages")
+      child.write(`\x1b[200~${example.optimizeDraft}\x1b[201~`)
+      const optimizeUnselected = await capture(`optimize-${example.language}-unselected`)
+      assertSuggestionColors(optimizeUnselected, -1)
+      assert.match(optimizeUnselected.frame, /↑↓ select/)
+      child.write("\x1b[B\x1b[B")
+      const optimizeMenu = await capture(`optimize-${example.language}`)
+      assert.equal(optimizeMenu.layout.filter((menu) => menu.visible).length, 1)
+      assert.deepEqual(
+        optimizeMenu.layout.find((menu) => menu.visible).rows.map((row) => row.height),
+        [1, 1, 1],
+      )
+      assert.ok(optimizeMenu.frame.includes("✨ Clarify & structure"))
+      assert.ok(optimizeMenu.frame.includes("🔥 Deeper, not bigger"))
+      assert.ok(optimizeMenu.frame.includes("🚀 Unreal, yet provable"))
+      assert.ok(optimizeMenu.frame.includes("from @felixrieseberg"))
+      assert.ok(optimizeMenu.frame.includes("from @poteto"))
+      const optimizeRows = optimizeMenu.layout.find((menu) => menu.visible).rows
+      assert.equal(optimizeRows[0].cells.length, 2, "Clarify & structure omits author attribution")
+      assert.equal(optimizeRows[1].cells.length, 3, "Deeper, not bigger shows right-hand author column")
+      assert.equal(optimizeRows[2].cells.length, 3, "Unreal, yet provable shows right-hand author column")
+      assert.equal(optimizeRows[1].cells[2].x, optimizeRows[2].cells[2].x, "Author column left-aligns attributions")
+      assert.match(optimizeMenu.frame, /enter optimize/)
+      assert.match(optimizeMenu.frame, /2\/3/)
+      assert.ok(!optimizeMenu.frame.includes("ctrl+s save"))
+      const optimizeBackground = optimizeMenu.frame.split("\n").slice(1, optimizeMenu.layout[0].y).join("\n")
+      assert.ok(optimizeBackground.includes(example.optimizeQuestion))
+      assert.ok(optimizeBackground.includes(example.optimizeAnswer.split("\n\n")[0]))
+      assert.equal(optimizeMenu.editors.find((editor) => editor.focused).text, example.optimizeDraft)
+      assertSuggestionColors(optimizeMenu, 1)
+      child.write("\r")
+      let previewReady = false
+      for (let attempt = 0; attempt < 30; attempt++) {
+        await sleep(200)
+        if ((await command("inspect")).frame.includes("enter replace")) {
+          previewReady = true
+          break
+        }
+      }
+      assert.ok(previewReady, `Optimize preview dialog did not become ready for ${example.language}`)
+      await sleep(250)
+      const optimizePreview = await capture(`optimize-preview-${example.language}`)
+      assert.match(optimizePreview.frame, /OCCO · Deeper, not bigger/)
+      assert.ok(optimizePreview.frame.includes(example.optimizeFirstLine))
+      assert.ok(optimizePreview.frame.includes("3. "))
+      assert.ok(!optimizePreview.frame.includes("Hidden step 1-4 analysis"))
+      assert.ok(!optimizePreview.frame.includes("from @felixrieseberg"), "Preview metadata omits author attribution")
+      assert.match(optimizePreview.frame, /esc discard/)
+      assert.match(optimizePreview.frame, /ctrl\+e edit/)
+      assert.match(optimizePreview.frame, /ctrl\+s save/)
+      assert.match(optimizePreview.frame, /enter replace/)
+      const footerLine = optimizePreview.colors.find((line) =>
+        line.spans.map((span) => span.text).join("").includes("enter replace"),
+      )
+      assert.ok(footerLine, "Optimize preview footer line rendered")
+      const keySpan = footerLine.spans.find((span) => span.text.includes("enter"))
+      const labelSpan = footerLine.spans.find((span) => span.text.includes("replace"))
+      assert.ok(keySpan && labelSpan, "Dialog footer separates key and action spans")
+      assert.ok(
+        Math.max(...keySpan.fg.slice(0, 3)) > Math.max(...labelSpan.fg.slice(0, 3)),
+        "Dialog footer key renders brighter than its action label",
+      )
+      child.write("\r")
+      await sleep(300)
+      assert.equal(
+        (await capture(`optimize-${example.language}-applied`)).editors.find((editor) => editor.focused).text,
+        example.optimizeOutput,
+      )
+      assert.deepEqual(
+        (await command("messages")).map((message) => message.id),
+        optimizeMessages.map((message) => message.id),
       )
     }
     await command("session", { text: "Preview a saved prompt" })
@@ -563,7 +764,7 @@ async function main() {
       JSON.stringify(
         {
           host: "2.3.0",
-          screenshots: 12,
+          screenshots: 16,
           automatic: true,
           viewport,
           sizing: "startup-default",
@@ -574,14 +775,23 @@ async function main() {
       ),
     )
     if (copyDocs) {
-      for (const name of ["conversation-en", "conversation-zh", "library-en", "library-zh"]) {
+      for (const name of [
+        "conversation-en",
+        "conversation-zh",
+        "library-en",
+        "library-zh",
+        "optimize-en",
+        "optimize-zh",
+        "optimize-preview-en",
+        "optimize-preview-zh",
+      ]) {
         for (const directory of ["../../docs", "docs"])
           fs.copyFileSync(path.join(root, `${name}.png`), path.resolve(directory, `${name}.png`))
       }
     }
     console.log(`Native captures saved under ${path.relative(path.resolve("../.."), root)}.`)
     console.log(
-      "README captures: four default-size scenes with three candidates each; source isolation, insertion and no-send checks passed.",
+      "README captures: eight default-size scenes with three candidates each; source isolation, insertion and no-send checks passed.",
     )
     return
   }
@@ -604,7 +814,7 @@ async function main() {
     assert.match(initial.frame, /\*\*Needle\*\* beta/)
     assert.match(initial.frame, /\.\.\. beta ending \(4 lines\)/)
     assert.match(initial.frame, /\d{2}:\d{2}/)
-    assert.match(initial.frame, /↑↓ Select/)
+    assert.match(initial.frame, /↑↓ select/)
     assert.ok(!initial.frame.includes("Updated"))
     assertSuggestionColors(initial, -1)
     const second = menu.rows.filter((row) => row.cells.length >= 2)[1]
@@ -715,7 +925,7 @@ async function main() {
     child.write("\x05")
     await capture("ui-edit-start")
     child.write("\x1b")
-    assert.match((await capture("ui-edit-cancel-preview")).frame, /Edit ctrl\+e/)
+    assert.match((await capture("ui-edit-cancel-preview")).frame, /ctrl\+e edit/)
     child.write("\x1b")
     await capture("ui-return-list")
     child.write("\r")
@@ -745,16 +955,16 @@ async function main() {
         assert.match(list.frame, /New ctrl\+a.*Delete ctrl\+d.*Insert ctrl\+r/, "Library actions share one footer row")
       child.write("\r")
       const body = await capture(`ui-preview-${size[0]}`)
-      assert.match(body.frame, /Insert ctrl\+r/)
-      assert.match(body.frame, /Back esc/)
+      assert.match(body.frame, /ctrl\+r insert/)
+      assert.match(body.frame, /esc back/)
       child.write("\x05")
       await capture(`ui-edit-${size[0]}`)
       await command("selectAll")
       child.write("\x7f\x13")
       const error = await capture(`ui-error-${size[0]}`)
       assert.match(error.frame, /Enter some prompt/)
-      assert.match(error.frame, /Save ctrl\+s/)
-      assert.match(error.frame, /Cancel esc/)
+      assert.match(error.frame, /ctrl\+s save/)
+      assert.match(error.frame, /esc cancel/)
       child.write("Revised prompt")
       child.write("\x13")
       await capture(`ui-saved-${size[0]}`)
@@ -772,7 +982,7 @@ async function main() {
     child.write(" local\x13")
     const conflict = await capture("ui-conflict-40")
     assert.match(conflict.frame, /another\s+terminal/)
-    assert.match(conflict.frame, /Save as new ctrl\+o/)
+    assert.match(conflict.frame, /ctrl\+o save as new/)
     child.write("\x0f")
     assert.match((await capture("ui-conflict-saved-as-new")).frame, /local/)
     child.write("\x1b")
@@ -781,7 +991,7 @@ async function main() {
     await command("libraryNoTarget")
     assert.ok(!(await capture("ui-no-target-list")).frame.includes("Insert"))
     child.write("\r")
-    assert.ok(!(await capture("ui-no-target-preview")).frame.includes("Insert"))
+    assert.ok(!(await capture("ui-no-target-preview")).frame.includes("ctrl+r insert"))
     child.write("\x1b")
     await sleep(250)
     child.write("\x1b")
@@ -887,9 +1097,9 @@ async function main() {
     child.write("rev")
     await sleep(3500)
     child.write("\x1b[24~")
-    assert.match((await capture("direct-package-suggestions")).frame, /↑↓ Select/)
+    assert.match((await capture("direct-package-suggestions")).frame, /↑↓ select/)
     child.write("\x1b[B")
-    assert.match((await capture("direct-package-suggestions-selected")).frame, /enter Insert/)
+    assert.match((await capture("direct-package-suggestions-selected")).frame, /enter insert/)
     child.write("\x1b")
     await sleep(150)
     await command("selectAll")
@@ -923,6 +1133,8 @@ async function main() {
     const removed = await capture("direct-package-unloaded")
     assert.deepEqual(removed.menus, [])
     assert.ok(!removed.commands.includes("occo.library"))
+    for (const id of ["occo.optimize", "occo.deepen", "occo.ambitious"])
+      assert.ok(!removed.commands.includes(id), `Command removed on disable: ${id}`)
     console.log("Official host: extracted package loaded directly; commands and menus removed on disable.")
     return
   }
@@ -981,7 +1193,7 @@ async function main() {
   assert.equal(preview.layout[0].y + preview.layout[0].height, anchor.y)
   assert.match(preview.frame, /┃  rev/)
   const darkBackground = assertSuggestionColors(preview, -1)
-  assert.match(preview.frame, /↑↓ Select/)
+  assert.match(preview.frame, /↑↓ select/)
   child.write("\x1b[B")
   assertSuggestionColors(await capture("arrow-first"), 0)
   child.write("\x1b[A")
@@ -1009,7 +1221,7 @@ async function main() {
   assert.ok(row >= 0)
   const column = rows[row].indexOf("Review the changes") + 1
   child.write(`\x1b[<0;${column};${row + 1}M\x1b[<0;${column};${row + 1}m`)
-  assert.match((await capture("selecting")).frame, /enter Insert/)
+  assert.match((await capture("selecting")).frame, /enter insert/)
   assert.equal((await command("inspect")).editors.find((editor) => editor.focused).text, "rev")
   child.write("\r")
   assert.equal(
@@ -1220,9 +1432,9 @@ async function main() {
   child.write("Review this KEEP THIS TAIL")
   await command("cursor", { cursor: 11 })
   child.write("\x1b[24~")
-  assert.match((await capture("phrase-right-tail")).frame, /↑↓ Select/)
+  assert.match((await capture("phrase-right-tail")).frame, /↑↓ select/)
   child.write("\x1b[B")
-  assert.match((await capture("phrase-right-tail-selected")).frame, /enter Insert/)
+  assert.match((await capture("phrase-right-tail-selected")).frame, /enter insert/)
   child.write("\r")
   assert.equal(
     (await capture("phrase-right-tail-inserted")).editors.find((editor) => editor.focused).text,
@@ -1298,6 +1510,120 @@ async function main() {
   fs.writeFileSync(path.join(root, "config", "opencode", "cli.json"), JSON.stringify(config))
   await sleep(800)
   assert.deepEqual(assertSuggestionColors(await capture("dark-switched"), -1), darkBackground)
+  child.resize(110, 40)
+  await command("home")
+  await sleep(400)
+  await command("selectAll")
+  child.write("\x7fmessy home draft boom")
+  const boomHome = await capture("optimize-home-menu")
+  assert.match(boomHome.frame, /✨ Clarify & structure/)
+  assert.match(boomHome.frame, /🔥 Deeper, not bigger/)
+  assert.match(boomHome.frame, /🚀 Unreal, yet provable/)
+  assertSuggestionColors(boomHome, -1)
+  child.write("\x1b[B")
+  const boomSelected = await capture("optimize-home-selected")
+  assert.match(boomSelected.frame, /enter optimize/)
+  assert.ok(!boomSelected.frame.includes("ctrl+s save"))
+  assertSuggestionColors(boomSelected, 0)
+  child.write("\r")
+  await sleep(1000)
+  const homePreview = await capture("optimize-home-preview")
+  assert.match(homePreview.frame, /Clarified prompt output/)
+  assert.match(homePreview.frame, /enter replace/)
+  child.write("\x13")
+  await sleep(300)
+  const homeSaved = await capture("optimize-home-saved")
+  assert.ok(homeSaved.prompts.some((prompt) => prompt.text === "Clarified prompt output"))
+  assert.match(homeSaved.frame, /enter replace/, "Ctrl+S saves without closing preview dialog")
+  child.write("\x05")
+  await sleep(200)
+  child.write(" edited")
+  await sleep(150)
+  child.write("\x12")
+  await sleep(250)
+  assert.equal(
+    (await capture("optimize-home-applied")).editors.find((editor) => editor.focused).text,
+    "Clarified prompt output edited",
+  )
+
+  await command("session")
+  await sleep(300)
+  await command("conversation", { text: "Previous retry context." })
+  await sleep(3200)
+  const beforeOptimizeMsgs = await command("messages")
+  await command("selectAll")
+  child.write("\x7ffix that retry boom")
+  await sleep(450)
+  child.write("\x1b[B\x1b[B")
+  await sleep(150)
+  child.write("\r")
+  await sleep(700)
+  const deeperPreview = await capture("optimize-deeper-preview")
+  assert.match(deeperPreview.frame, /Deepened prompt output/)
+  assert.ok(!deeperPreview.frame.includes("Hidden step 1-4 analysis"))
+  child.write("\r")
+  await sleep(250)
+  assert.equal(
+    (await capture("optimize-deeper-applied")).editors.find((editor) => editor.focused).text,
+    "Deepened prompt output",
+  )
+  assert.equal((await command("messages")).length, beforeOptimizeMsgs.length)
+
+  await command("selectAll")
+  await sleep(3200)
+  child.write("\x7fDELAY_ABORT boom")
+  await sleep(450)
+  child.write("\x1b[B")
+  await sleep(100)
+  child.write("\r")
+  await sleep(300)
+  const loadingDialog = await capture("optimize-loading")
+  assert.match(loadingDialog.frame, /Clarifying draft/)
+  assert.match(loadingDialog.frame, /esc cancel/)
+  child.write("\x1b")
+  await sleep(250)
+  assert.equal(
+    (await capture("optimize-aborted")).editors.find((editor) => editor.focused).text,
+    "DELAY_ABORT boom",
+  )
+
+  await command("selectAll")
+  await sleep(3200)
+  child.write("\x7fFAIL_ONCE boom")
+  await sleep(450)
+  child.write("\x1b[B\x1b[B\x1b[B")
+  await sleep(100)
+  child.write("\r")
+  await sleep(500)
+  const failedDialog = await capture("optimize-error")
+  assert.match(failedDialog.frame, /Optimization failed/)
+  assert.match(failedDialog.frame, /enter retry/)
+  child.write("\r")
+  await sleep(600)
+  assert.match((await capture("optimize-retried")).frame, /Ambitious prompt output/)
+  child.write("\r")
+  await sleep(250)
+  assert.equal(
+    (await capture("optimize-ambitious-applied")).editors.find((editor) => editor.focused).text,
+    "Ambitious prompt output",
+  )
+
+  await command("selectAll")
+  child.write("\x7fpalette draft")
+  await command("dispatch", { id: "occo.ambitious" })
+  await sleep(600)
+  assert.match((await capture("optimize-palette")).frame, /Ambitious prompt output/)
+  child.write("\x1b")
+  await sleep(200)
+  assert.equal(
+    (await capture("optimize-palette-discarded")).editors.find((editor) => editor.focused).text,
+    "palette draft",
+  )
+  assert.ok(optimizeRequests.length >= 4)
+
+  const loaded = await command("inspect")
+  for (const id of ["occo.optimize", "occo.deepen", "occo.ambitious"])
+    assert.ok(loaded.commands.includes(id), `Command registered while loaded: ${id}`)
   await command("dispatch", { id: "occo.library" })
   await sleep(300)
   config.plugins = []
@@ -1331,7 +1657,8 @@ main()
       fs.renameSync(storage + ".backup", storage)
     }
     if (screenshots && fs.existsSync(path.join(root, "window.json"))) console.log(terminal("close").trim())
-    if (!screenshots && !exited) process.kill(child.pid)
+    if (optimizeServer) optimizeServer.close()
+    if (!screenshots && child && !exited) process.kill(child.pid)
     for (const process of additional) global.process.kill(process.pid)
     process.exit(process.exitCode ?? 0)
   })
