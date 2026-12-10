@@ -21,9 +21,12 @@
 
 **少打字，问得更好。** OCCO 是 OpenCode 终端界面插件：输入时，它会从当前对话和已保存的提示词中给出补全建议；在草稿末尾输入 `boom`，它会用当前模型重写草稿——结果先供你预览，绝不自动发送。
 
-| 💬 复用对话 | ⭐ 复用提示词 | ✨ 用 `boom` 重写 |
-| --- | --- | --- |
-| 从任意历史回复、表格单元格或代码块续写，不必回头翻找复制。 | 输入已保存提示词的前几个字，即可插入完整内容。 | 三种模式把零散草稿整理成清晰的提示词，再编辑、存库或替换。 |
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/conversation-zh-framed.png">
+    <img src="docs/demo-zh.png" alt="OCCO 在一次排查会话中的演示：从智能体审查表格补全文件:行号位置、插入已保存的代码审查提示词、boom 重写菜单，以及重写预览弹窗。">
+  </picture>
+</p>
 
 ## 快速开始
 
@@ -39,29 +42,21 @@ opencode plugin add @lyl-build/occo
 
 ### 💬 复用对话
 
-输入之前回复中的几个字符——文件路径、表格单元格、句子或代码——即可从命中处补全到该片段末尾。不必回头翻找、不必鼠标选中，也不会打错路径。代码从命中字符补全到代码块末尾。
-
-[![在排查重复扣款的会话中输入“先修重试问题：src”，列出智能体审查表格中的三个文件:行号位置。](docs/conversation-zh-framed.png)](docs/conversation-zh.png)
+输入之前回复中的几个字符——文件路径、表格单元格、句子或代码——即可从命中处补全到该片段末尾。不必回头翻找、不必鼠标选中，也不会打错路径。[截图](docs/conversation-zh-framed.png)
 
 ### ⭐ 复用提示词
 
-把反复重写的提示词保存下来——审查清单、发布步骤、团队规范。下次只需输入前两字，就能插入完整提示词。
-
-[![输入“审查”，列出三条已保存的代码审查提示词，展示单行、两行和折叠的四行预览。](docs/library-zh-framed.png)](docs/library-zh.png)
+把反复重写的提示词保存下来——审查清单、发布步骤、团队规范——下次输入前两字即可插入完整内容。[截图](docs/library-zh-framed.png)
 
 ### ✨ 用 `boom` 重写
 
-写完一段意识流草稿后，在末尾加空格或换行输入 `boom`，菜单顶部会置顶三种重写模式。按 <kbd>↓</kbd> 选择模式，再按 <kbd>Enter</kbd> 生成：
+在草稿末尾加空格或换行输入 `boom`，再用 <kbd>↓</kbd> 与 <kbd>Enter</kbd> 选择模式：
 
 - **✨ Clarify & structure** — 忠实去噪并整理结构，不改原意、不扩范围。
 - **🔥 Deeper, not bigger** *（灵感源自 `@felixrieseberg`）* — 从原始素材、具体工具与独立外部验证加深任务，而非把任务做大。
 - **🚀 Unreal, yet provable** *（灵感源自 `@poteto`）* — 10x–100x 质变目标、激进精简、属性测试与形式化不变量证明。
 
-[![一段关于不稳定结账测试的草稿以“boom”结尾，菜单顶部置顶 ✨ Clarify & structure、🔥 Deeper, not bigger 与 🚀 Unreal, yet provable。](docs/optimize-zh-framed.png)](docs/optimize-zh.png)
-
-结果先在预览弹窗中展示、绝不自动发送：按 <kbd>Enter</kbd> 替换草稿，按 <kbd>Ctrl</kbd>+<kbd>E</kbd> 弹窗内微调（<kbd>Ctrl</kbd>+<kbd>R</kbd> 替换），按 <kbd>Ctrl</kbd>+<kbd>S</kbd> 直接存入提示词库，或按 <kbd>Esc</kbd> 放弃并保留原草稿。
-
-[![Deeper, not bigger 预览把草稿改写为三个可验证的步骤：等待 mock、搜索其他固定等待、将用例跑 200 次；底部提供放弃、编辑、保存与替换操作。](docs/optimize-preview-zh-framed.png)](docs/optimize-preview-zh.png)
+结果先在预览弹窗中展示、绝不自动发送，可替换、编辑、存库或放弃。[菜单截图](docs/optimize-zh-framed.png) · [预览截图](docs/optimize-preview-zh-framed.png)
 
 ## 为什么选择 OCCO
 

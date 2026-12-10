@@ -17,6 +17,7 @@ All notable changes to OCCO are documented here. The format follows [Keep a Chan
 - `script/readme.ts` generates the package READMEs from the root READMEs and verifies them in CI and release checks.
 - This changelog.
 - README screenshots tell one realistic debugging story: copying `file:line` locations from a review table, reusing code-review prompts, and rewriting a flaky-test draft with `boom`.
+- The README Features section shows one looping animation per language instead of four stacked screenshots; `script/demo.ts` builds it from the framed captures and CI verifies it.
 
 ## [0.3.0] - 2026-12-09
 

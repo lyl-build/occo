@@ -47,22 +47,7 @@ export function decodePng(bytes: Uint8Array): PngImage {
   }
   if (!width || !height || !chunks.length) throw new Error("Incomplete PNG data.")
   const channels = colorType === 6 ? 4 : 3
-  const stride = width * channels
-  const inflated = inflateSync(concat(chunks))
-  if (inflated.length !== height * (stride + 1)) throw new Error("Unexpected decoded PNG byte length.")
-  const raw = new Uint8Array(height * stride)
-  for (let y = 0; y < height; y++) {
-    const filter = inflated[y * (stride + 1)]
-    const src = y * (stride + 1) + 1
-    const dst = y * stride
-    for (let x = 0; x < stride; x++) {
-      const value = inflated[src + x]
-      const left = x >= channels ? raw[dst + x - channels] : 0
-      const up = y > 0 ? raw[dst - stride + x] : 0
-      const upLeft = x >= channels && y > 0 ? raw[dst - stride + x - channels] : 0
-      raw[dst + x] = (value + predict(filter, left, up, upLeft)) & 0xff
-    }
-  }
+  const raw = unfilter(inflateSync(concat(chunks)), width, height, channels)
   if (colorType === 6) return { width, height, data: raw, phys }
   const data = new Uint8Array(width * height * 4)
   for (let i = 0, j = 0; i < raw.length; i += 3, j += 4) {
@@ -75,6 +60,96 @@ export function decodePng(bytes: Uint8Array): PngImage {
 }
 
 export function encodePng(image: PngImage): Uint8Array {
+  const parts = [SIGNATURE, chunk("IHDR", header(image))]
+  if (image.phys) parts.push(chunk("pHYs", image.phys))
+  parts.push(chunk("IDAT", new Uint8Array(deflateSync(filter(image), { level: 6 }))), chunk("IEND", new Uint8Array(0)))
+  return concat(parts)
+}
+
+// Animated PNG: every frame covers the full canvas and replaces the previous one.
+export function encodeApng(frames: PngImage[], delays: number[]): Uint8Array {
+  const first = frames[0]
+  if (!first || frames.length !== delays.length) throw new Error("Each APNG frame needs a delay.")
+  if (frames.some((frame) => frame.width !== first.width || frame.height !== first.height))
+    throw new Error("APNG frames must share one size.")
+  const sequence = { next: 0 }
+  const parts = [SIGNATURE, chunk("IHDR", header(first)), chunk("acTL", u32(frames.length, 0))]
+  if (first.phys) parts.push(chunk("pHYs", first.phys))
+  frames.forEach((frame, index) => {
+    const control = new Uint8Array(26)
+    const view = new DataView(control.buffer)
+    view.setUint32(0, sequence.next++)
+    view.setUint32(4, frame.width)
+    view.setUint32(8, frame.height)
+    view.setUint16(20, delays[index])
+    view.setUint16(22, 1000)
+    parts.push(chunk("fcTL", control))
+    const data = new Uint8Array(deflateSync(filter(frame), { level: 9 }))
+    parts.push(index === 0 ? chunk("IDAT", data) : chunk("fdAT", concat([u32(sequence.next++), data])))
+  })
+  parts.push(chunk("IEND", new Uint8Array(0)))
+  return concat(parts)
+}
+
+// Reads the full-canvas RGBA APNGs written by encodeApng and checks their chunk structure.
+export function decodeApng(bytes: Uint8Array) {
+  if (bytes.length < 8 || SIGNATURE.some((byte, index) => bytes[index] !== byte))
+    throw new Error("Invalid PNG signature.")
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  const frames: { delay: number; chunks: Uint8Array[] }[] = []
+  const state = { offset: 8, width: 0, height: 0, count: 0, plays: -1, sequence: 0 }
+  while (state.offset + 12 <= bytes.length) {
+    const length = view.getUint32(state.offset)
+    const type = String.fromCharCode(...bytes.subarray(state.offset + 4, state.offset + 8))
+    const start = state.offset + 8
+    if (type === "IHDR") {
+      state.width = view.getUint32(start)
+      state.height = view.getUint32(start + 4)
+      if (bytes[start + 8] !== 8 || bytes[start + 9] !== 6) throw new Error("APNG must be 8-bit RGBA.")
+    }
+    if (type === "acTL") {
+      state.count = view.getUint32(start)
+      state.plays = view.getUint32(start + 4)
+    }
+    if (type === "fcTL" || type === "fdAT") {
+      if (view.getUint32(start) !== state.sequence++) throw new Error(`Out-of-order APNG sequence in ${type}.`)
+    }
+    if (type === "fcTL") {
+      if (view.getUint32(start + 4) !== state.width || view.getUint32(start + 8) !== state.height)
+        throw new Error("APNG frames must cover the full canvas.")
+      frames.push({ delay: (view.getUint16(start + 20) * 1000) / (view.getUint16(start + 22) || 100), chunks: [] })
+    }
+    if (type === "IDAT") {
+      if (frames.length !== 1) throw new Error("IDAT must hold the first frame.")
+      frames[0].chunks.push(bytes.subarray(start, start + length))
+    }
+    if (type === "fdAT") frames.at(-1)!.chunks.push(bytes.subarray(start + 4, start + length))
+    state.offset = start + length + 4
+    if (type === "IEND") break
+  }
+  if (!state.count || frames.length !== state.count) throw new Error("APNG frame count does not match acTL.")
+  return {
+    width: state.width,
+    height: state.height,
+    plays: state.plays,
+    frames: frames.map((frame) => ({
+      delay: frame.delay,
+      data: unfilter(inflateSync(concat(frame.chunks)), state.width, state.height, 4),
+    })),
+  }
+}
+
+function header(image: PngImage) {
+  const ihdr = new Uint8Array(13)
+  const ihdrView = new DataView(ihdr.buffer)
+  ihdrView.setUint32(0, image.width)
+  ihdrView.setUint32(4, image.height)
+  ihdr[8] = 8
+  ihdr[9] = 6
+  return ihdr
+}
+
+function filter(image: PngImage) {
   const stride = image.width * 4
   const filtered = new Uint8Array(image.height * (stride + 1))
   const candidates = [new Uint8Array(stride), new Uint8Array(stride), new Uint8Array(stride)]
@@ -101,16 +176,33 @@ export function encodePng(image: PngImage): Uint8Array {
     filtered[out] = bestFilter
     filtered.set(candidates[bestFilter], out + 1)
   }
-  const ihdr = new Uint8Array(13)
-  const ihdrView = new DataView(ihdr.buffer)
-  ihdrView.setUint32(0, image.width)
-  ihdrView.setUint32(4, image.height)
-  ihdr[8] = 8
-  ihdr[9] = 6
-  const parts = [SIGNATURE, chunk("IHDR", ihdr)]
-  if (image.phys) parts.push(chunk("pHYs", image.phys))
-  parts.push(chunk("IDAT", new Uint8Array(deflateSync(filtered, { level: 6 }))), chunk("IEND", new Uint8Array(0)))
-  return concat(parts)
+  return filtered
+}
+
+function unfilter(inflated: Uint8Array, width: number, height: number, channels: number) {
+  const stride = width * channels
+  if (inflated.length !== height * (stride + 1)) throw new Error("Unexpected decoded PNG byte length.")
+  const raw = new Uint8Array(height * stride)
+  for (let y = 0; y < height; y++) {
+    const filter = inflated[y * (stride + 1)]
+    const src = y * (stride + 1) + 1
+    const dst = y * stride
+    for (let x = 0; x < stride; x++) {
+      const value = inflated[src + x]
+      const left = x >= channels ? raw[dst + x - channels] : 0
+      const up = y > 0 ? raw[dst - stride + x] : 0
+      const upLeft = x >= channels && y > 0 ? raw[dst - stride + x - channels] : 0
+      raw[dst + x] = (value + predict(filter, left, up, upLeft)) & 0xff
+    }
+  }
+  return raw
+}
+
+function u32(...values: number[]) {
+  const out = new Uint8Array(values.length * 4)
+  const view = new DataView(out.buffer)
+  values.forEach((value, index) => view.setUint32(index * 4, value))
+  return out
 }
 
 export function dpiToPhys(dpi: number): Uint8Array {

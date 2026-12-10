@@ -21,9 +21,12 @@
 
 OCCO is a plugin for the OpenCode terminal UI. As you type, it suggests text from the current conversation and your saved prompts. End a rough draft with `boom` and it rewrites the draft with your active model—you review the result before anything is sent.
 
-| 💬 Reuse the conversation | ⭐ Reuse your prompts | ✨ Rewrite with `boom` |
-| --- | --- | --- |
-| Continue from any earlier reply, table cell or code block without scrolling back to copy. | Type the first few letters of a saved prompt to insert all of it. | Turn a rough draft into a clear prompt in one of three modes, then edit, save or replace. |
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/lyl-build/occo/v0.3.1/docs/conversation-en-framed.png">
+    <img src="https://raw.githubusercontent.com/lyl-build/occo/v0.3.1/docs/demo-en.png" alt="OCCO demo in a debugging session: completing file:line locations from the agent's review table, inserting a saved code-review prompt, the boom rewrite menu, and the rewrite preview dialog.">
+  </picture>
+</p>
 
 ## Quick start
 
@@ -39,29 +42,21 @@ Requires OpenCode 2.3.0 or later. No API keys or extra configuration: rewrites u
 
 ### 💬 Reuse the conversation
 
-Type a few characters from an earlier reply—a file path, a table cell, a sentence or code—to continue from the match to the end of that fragment. No scrolling back, no mouse selection, no mistyped paths. Code completes from the matched character to the end of its block.
-
-[![In a session about double charges, typing “Patch the retry in src” offers the three file:line locations from the agent's review table.](https://raw.githubusercontent.com/lyl-build/occo/v0.3.1/docs/conversation-en-framed.png)](https://raw.githubusercontent.com/lyl-build/occo/v0.3.1/docs/conversation-en.png)
+Type a few characters from an earlier reply—a file path, a table cell, a sentence or code—to continue from the match to the end of that fragment. No scrolling back, no mouse selection, no mistyped paths. [Screenshot](https://raw.githubusercontent.com/lyl-build/occo/v0.3.1/docs/conversation-en-framed.png)
 
 ### ⭐ Reuse your prompts
 
-Save the prompts you keep rewriting—review checklists, release steps, house rules. Next time, type the first few letters to insert the full prompt.
-
-[![Typing “review” offers three saved code-review prompts with single-line, two-line and folded four-line previews.](https://raw.githubusercontent.com/lyl-build/occo/v0.3.1/docs/library-en-framed.png)](https://raw.githubusercontent.com/lyl-build/occo/v0.3.1/docs/library-en.png)
+Save the prompts you keep rewriting—review checklists, release steps, house rules—and type their first few letters to insert the full text. [Screenshot](https://raw.githubusercontent.com/lyl-build/occo/v0.3.1/docs/library-en-framed.png)
 
 ### ✨ Rewrite with `boom`
 
-Write a rough draft and append `boom` after a space or newline to pin three rewrite options at the top of the menu. Press <kbd>↓</kbd> to choose a mode and <kbd>Enter</kbd> to generate:
+Append `boom` to a rough draft after a space or newline, then pick a mode with <kbd>↓</kbd> and <kbd>Enter</kbd>:
 
 - **✨ Clarify & structure** — Clean up rough draft, keep exact scope.
 - **🔥 Deeper, not bigger** *(from `@felixrieseberg`)* — Raw sources, real tools & outside checks without expanding scope.
 - **🚀 Unreal, yet provable** *(from `@poteto`)* — 10x–100x leaps, radical cuts, property tests & formal invariants.
 
-[![A rough draft about a flaky checkout test ends in “boom”; the menu pins ✨ Clarify & structure, 🔥 Deeper, not bigger and 🚀 Unreal, yet provable.](https://raw.githubusercontent.com/lyl-build/occo/v0.3.1/docs/optimize-en-framed.png)](https://raw.githubusercontent.com/lyl-build/occo/v0.3.1/docs/optimize-en.png)
-
-Results open in a preview dialog—never auto-sent—where you can press <kbd>Enter</kbd> to replace the draft, <kbd>Ctrl</kbd>+<kbd>E</kbd> to edit inline (<kbd>Ctrl</kbd>+<kbd>R</kbd> to replace), <kbd>Ctrl</kbd>+<kbd>S</kbd> to save to the library, or <kbd>Esc</kbd> to discard.
-
-[![The Deeper, not bigger preview turns the draft into three verifiable steps: await the mock, grep for other sleeps, run the spec 200 times. Discard, Edit, Save and Replace actions sit below.](https://raw.githubusercontent.com/lyl-build/occo/v0.3.1/docs/optimize-preview-en-framed.png)](https://raw.githubusercontent.com/lyl-build/occo/v0.3.1/docs/optimize-preview-en.png)
+The result opens in a preview dialog—never auto-sent—where you replace, edit, save or discard it. [Menu](https://raw.githubusercontent.com/lyl-build/occo/v0.3.1/docs/optimize-en-framed.png) · [Preview](https://raw.githubusercontent.com/lyl-build/occo/v0.3.1/docs/optimize-preview-en-framed.png)
 
 ## Why OCCO
 

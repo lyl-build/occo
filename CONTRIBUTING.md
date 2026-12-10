@@ -80,7 +80,7 @@ The frame uses an 80px transparent margin, 10px padding, a 24px corner radius an
 
 The generator copies the original screenshot at its native size without clipping its corners. It checks every decoded pixel in the copied region, shadow falloff and transparent canvas edges. Review the results on light and dark backgrounds at full size and around 900px display width. To check existing display copies without rewriting them, run `bun script/frame-screenshots.ts --check`.
 
-README images use the `*-framed.png` files and link to the original PNGs. Keep both versions in the source archive; the npm package ships neither.
+The README shows the framed scenes as one looping animation per language (`docs/demo-en.png`, `docs/demo-zh.png`, APNG) and links each feature to its framed still. `bun run demo` (also run by `bun run screenshots:frame`) composites a caption pill—step dots plus a localized caption, outlined from JetBrains Mono and Noto Sans SC—into the frame's transparent top margin, and asserts that no screenshot pixel changes. Scenes play for 3, 3, 3 and 4.5 seconds and loop forever. `bun script/demo.ts --check` (run in CI) decodes the committed animations and compares frame pixels, delays and chunk structure with a fresh render, so it is independent of zlib output differences across platforms. Keep the framed and original PNGs in the source archive; the npm package ships no images.
 
 ## Brand assets
 

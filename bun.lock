@@ -7,7 +7,7 @@
     },
     "packages/occo": {
       "name": "@lyl-build/occo",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "dependencies": {
         "entities": "6.0.1",
         "fuzzysort": "3.1.0",
@@ -15,6 +15,7 @@
       },
       "devDependencies": {
         "@fontsource/jetbrains-mono": "5.3.1",
+        "@fontsource/noto-sans-sc": "5.3.2",
         "@lydell/node-pty": "1.2.0-beta.10",
         "@opencode/plugin": "2.3.0",
         "@opentui/core": "0.8.4",
@@ -149,6 +150,8 @@
     "@effect/platform-node-shared": ["@effect/platform-node-shared@4.1.0", "", { "dependencies": { "@types/ws": "^8.18.2", "ws": "^8.22.0" }, "peerDependencies": { "effect": "^4.1.0" } }, "sha512-uYQfFRoxWLo8fIhiSeBcmz/R1ooOfE3HF3cWHFgxz82tZMk2Wn02BGABcdLmaAch9VpDLbtWnuhSxNyBsGMUFg=="],
 
     "@fontsource/jetbrains-mono": ["@fontsource/jetbrains-mono@5.3.1", "", {}, "sha512-3OfoLKmS/+uhTMWUhJRlrzkw/1L0fFQ76nMa6KEa4XooF2vI1h8kFIf2G7LOt9GMiYnXWHBfFKwDjrpjqy/5bQ=="],
+
+    "@fontsource/noto-sans-sc": ["@fontsource/noto-sans-sc@5.3.2", "", {}, "sha512-xtDKISO6CeW/gY7TlhAl6DGonszf4cxSqUyqeEOev+JjnKyJBVvnGq9ldXCyypcO3np86qI48Y8EYSwQ++sj2w=="],
 
     "@gar/promise-retry": ["@gar/promise-retry@1.0.3", "", {}, "sha512-GmzA9ckNokPypTg10pgpeHNQe7ph+iIKKmhKu3Ob9ANkswreCx7R3cKmY781K8QK3AqVL3xVh9A42JvIAbkkSA=="],
 

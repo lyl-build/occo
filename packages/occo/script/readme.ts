@@ -22,6 +22,7 @@ if (import.meta.main) {
     await Promise.all(
       READMES.map(async (name) => {
         const expected = packageReadme(await Bun.file(path.join(root, name)).text())
+        assert.ok(!/["(]docs\/[^"')]+\.png/.test(expected), `Relative image left in package ${name}`)
         const target = Bun.file(path.join(root, "packages/occo", name))
         if (!check) return Bun.write(target, expected).then(() => undefined)
         return (await target.exists()) && (await target.text()) === expected ? undefined : name
