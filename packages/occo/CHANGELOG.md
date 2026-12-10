@@ -2,12 +2,12 @@
 
 All notable changes to OCCO are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
-## [0.3.1] - Unreleased
+## [0.3.1] - 2026-12-10
 
 ### Changed
 
 - New brand identity: a ghost-cursor mark (prompt chevron, amber cursor, ghost suggestion), lowercase `occo` wordmark, Paper/Ink/Cursor Amber palette and the tagline “Type less. Prompt better.”
-- Restructured English and Simplified Chinese READMEs with a feature summary, compatibility table and changelog links.
+- Restructured English and Simplified Chinese READMEs with a compatibility table and changelog links.
 - The README states plainly that `boom` sends the draft and session context to the active model; saved prompts stay local.
 - The npm package no longer ships screenshots or brand images (the archive drops from about 1 MB to under 200 KB). Package READMEs load images from the release tag on GitHub.
 
@@ -56,7 +56,7 @@ All notable changes to OCCO are documented here. The format follows [Keep a Chan
 
 - Initial public release: autocomplete from the current conversation and a local saved-prompt library for the OpenCode 2.3.0 terminal UI.
 
-[0.3.1]: https://github.com/lyl-build/occo/compare/v0.3.0...HEAD
+[0.3.1]: https://github.com/lyl-build/occo/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/lyl-build/occo/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/lyl-build/occo/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/lyl-build/occo/compare/4655890...v0.2.0
