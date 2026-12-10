@@ -24,6 +24,10 @@ jobs:
         working-directory: packages/occo
       - run: bun script/frame-screenshots.ts --check
         working-directory: packages/occo
+      - run: bun script/brand.ts --check
+        working-directory: packages/occo
+      - run: bun script/readme.ts --check
+        working-directory: packages/occo
       - run: bun run pack
         working-directory: packages/occo
       - run: bun run release:source

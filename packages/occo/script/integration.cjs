@@ -785,8 +785,7 @@ async function main() {
         "optimize-preview-en",
         "optimize-preview-zh",
       ]) {
-        for (const directory of ["../../docs", "docs"])
-          fs.copyFileSync(path.join(root, `${name}.png`), path.resolve(directory, `${name}.png`))
+        fs.copyFileSync(path.join(root, `${name}.png`), path.resolve("../../docs", `${name}.png`))
       }
     }
     console.log(`Native captures saved under ${path.relative(path.resolve("../.."), root)}.`)

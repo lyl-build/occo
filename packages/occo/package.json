@@ -1,7 +1,7 @@
 {
   "name": "@lyl-build/occo",
-  "version": "0.3.0",
-  "description": "Autocomplete from conversation and saved prompts, plus three-mode prompt rewriting (boom) in OpenCode 2.3.0.",
+  "version": "0.3.1",
+  "description": "Autocomplete from the conversation and saved prompts, plus boom prompt rewriting, for the OpenCode terminal UI.",
   "type": "module",
   "license": "MIT",
   "homepage": "https://github.com/lyl-build/occo#readme",
@@ -19,31 +19,14 @@
     "dist/tui.js",
     "dist/tui.js.map",
     "README.md",
+    "README.zh-CN.md",
+    "CHANGELOG.md",
     "CONTRIBUTING.md",
     "LICENSE",
     "THIRD_PARTY_NOTICES.md",
     "VALIDATION.md",
-    "README.zh-CN.md",
-    "docs/conversation-en.png",
-    "docs/conversation-zh.png",
-    "docs/library-en.png",
-    "docs/library-zh.png",
-    "docs/optimize-en.png",
-    "docs/optimize-zh.png",
-    "docs/optimize-preview-en.png",
-    "docs/optimize-preview-zh.png",
     "docs/usage.md",
-    "docs/usage.zh-CN.md",
-    "docs/conversation-en-framed.png",
-    "docs/conversation-zh-framed.png",
-    "docs/library-en-framed.png",
-    "docs/library-zh-framed.png",
-    "docs/optimize-en-framed.png",
-    "docs/optimize-zh-framed.png",
-    "docs/optimize-preview-en-framed.png",
-    "docs/optimize-preview-zh-framed.png",
-    "docs/brand/header-dark.svg",
-    "docs/brand/header-light.svg"
+    "docs/usage.zh-CN.md"
   ],
   "scripts": {
     "build": "bun script/build.ts",
@@ -54,7 +37,9 @@
     "screenshots": "bun run build && bun script/build.ts --integration && node script/integration.cjs --screenshots && bun run screenshots:frame",
     "pack": "bun run build && bun pm pack --destination ../../artifacts",
     "release:source": "bun script/release.ts",
-    "screenshots:frame": "bun script/frame-screenshots.ts"
+    "screenshots:frame": "bun script/frame-screenshots.ts",
+    "brand": "bun script/brand.ts",
+    "readme": "bun script/readme.ts"
   },
   "dependencies": {
     "entities": "6.0.1",
@@ -68,14 +53,18 @@
     "solid-js": "^1.9.17"
   },
   "devDependencies": {
+    "@fontsource/jetbrains-mono": "5.3.1",
+    "@lydell/node-pty": "1.2.0-beta.10",
     "@opencode/plugin": "2.3.0",
     "@opentui/core": "0.8.4",
     "@opentui/solid": "0.8.4",
-    "solid-js": "1.9.17",
+    "@resvg/resvg-js": "2.6.2",
     "@types/bun": "1.4.3",
-    "typescript": "5.8.2",
+    "@types/opentype.js": "1.3.10",
+    "opentype.js": "1.3.4",
     "prettier": "3.6.2",
-    "@lydell/node-pty": "1.2.0-beta.10"
+    "solid-js": "1.9.17",
+    "typescript": "5.8.2"
   },
   "publishConfig": {
     "access": "public"

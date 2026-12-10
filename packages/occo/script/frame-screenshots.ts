@@ -25,14 +25,8 @@ const sourceDir = customDir ? path.resolve(customDir) : path.join(root, "docs")
 for (const name of SCENES) {
   const source = path.join(sourceDir, `${name}.png`)
   const destination = path.join(sourceDir, `${name}-framed.png`)
-  if (checkOnly) {
-    await checkFrame(source, destination)
-  }
-  if (!checkOnly) {
-    await createFrame(source, destination)
-    if (!customDir)
-      await Bun.write(path.join(root, "packages/occo/docs", `${name}-framed.png`), Bun.file(destination))
-  }
+  if (checkOnly) await checkFrame(source, destination)
+  if (!checkOnly) await createFrame(source, destination)
   console.log(`${name}: original pixels preserved; transparent canvas edges verified.`)
 }
 

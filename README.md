@@ -1,23 +1,29 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/header-dark.svg">
-    <img src="docs/brand/header-light.svg" width="560" alt="OCCO — Empower OpenCode with autocomplete.">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/lockup-dark.svg">
+    <img src="docs/brand/lockup-light.svg" width="584" alt="OCCO — Type less. Prompt better. Autocomplete and prompt rewriting for OpenCode.">
   </picture>
 </p>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/@lyl-build/occo"><img src="https://img.shields.io/npm/v/@lyl-build/occo?color=0F766E&label=npm" alt="npm version"></a>
+  <a href="https://www.npmjs.com/package/@lyl-build/occo"><img src="https://img.shields.io/npm/v/@lyl-build/occo?color=B45309&label=npm" alt="npm version"></a>
+  <a href="https://www.npmjs.com/package/@lyl-build/occo"><img src="https://img.shields.io/npm/dm/@lyl-build/occo?color=0E1116&label=downloads" alt="npm downloads"></a>
   <a href="https://github.com/lyl-build/occo/actions/workflows/check.yml"><img src="https://github.com/lyl-build/occo/actions/workflows/check.yml/badge.svg" alt="Check"></a>
-  <img src="https://img.shields.io/badge/OpenCode-%E2%89%A5%202.3-18181B" alt="OpenCode 2.3 or later">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-57575E" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/OpenCode-%E2%89%A5%202.3-0E1116" alt="OpenCode 2.3 or later">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-5B616B" alt="MIT license"></a>
 </p>
 
 <p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a></p>
 
 <p align="center">
-  Tired of scrolling back to copy a reply, retyping the same prompts, or sending messy rough drafts?<br>
-  <b>OCCO adds autocomplete from your conversation and saved prompts—plus three-mode prompt rewriting with <code>boom</code>.</b>
+  <a href="#quick-start">Quick start</a> · <a href="#features">Features</a> · <a href="#keys">Keys</a> · <a href="docs/usage.md">Usage details</a> · <a href="CHANGELOG.md">Changelog</a>
 </p>
+
+OCCO is a plugin for the OpenCode terminal UI. As you type, it suggests text from the current conversation and your saved prompts. End a rough draft with `boom` and it rewrites the draft with your active model—you review the result before anything is sent.
+
+| 💬 Reuse the conversation | ⭐ Reuse your prompts | ✨ Rewrite with `boom` |
+| --- | --- | --- |
+| Continue from any earlier reply, table cell or code block without scrolling back to copy. | Type the first few letters of a saved prompt to insert all of it. | Turn a rough draft into a clear prompt in one of three modes, then edit, save or replace. |
 
 ## Quick start
 
@@ -27,19 +33,23 @@ opencode plugin add @lyl-build/occo
 
 Restart OpenCode, type a few characters, press <kbd>↓</kbd> to choose a suggestion, then <kbd>Enter</kbd> to insert it. Or finish a rough draft with a space and `boom` to rewrite it before sending.
 
-## 💬 Reuse the conversation
+Requires OpenCode 2.3.0 or later. No API keys or extra configuration: rewrites use the model OpenCode already has selected.
+
+## Features
+
+### 💬 Reuse the conversation
 
 Type a few characters from an earlier reply—even inside a Markdown table—to continue from the match to the end of that sentence or cell fragment. Code completes from the matched character to the end of its block.
 
 [![Typing “Start with this: Add” offers three regression-test suggestions from the conversation table.](docs/conversation-en-framed.png)](docs/conversation-en.png)
 
-## ⭐ Reuse your prompts
+### ⭐ Reuse your prompts
 
 Save prompts you reuse often. Next time, type the first few letters to autocomplete the full prompt.
 
 [![Typing “review” offers three saved prompts with single-line, multiline and folded previews.](docs/library-en-framed.png)](docs/library-en.png)
 
-## ✨ Optimize prompts (`boom`)
+### ✨ Rewrite with `boom`
 
 Write a rough draft and append `boom` after a space or newline to pin three rewrite options at the top of the menu. Press <kbd>↓</kbd> to choose a mode and <kbd>Enter</kbd> to generate:
 
@@ -57,10 +67,10 @@ Results open in a preview dialog—never auto-sent—where you can press <kbd>En
 
 - **Enter still sends.** Nothing is selected until you press <kbd>↑</kbd>/<kbd>↓</kbd>, and rewrites always open in a preview dialog—never auto-sent.
 - **Works where you read.** Matches prose, table cells and code blocks across every page of the current session.
-- **Uses your active OpenCode model.** Prompt rewriting runs through OpenCode's native `session.generate` (falling back on Home) with zero extra API keys and no chat-history clutter.
+- **Uses your active OpenCode model.** Rewrites run through OpenCode's native `session.generate`—or, on the Home screen before a session exists, its text generation with the selected model—with no extra API keys and nothing added to chat history.
 - **Preserves native attachments.** Replacing a draft keeps `@file` and image attachment marks intact, and expands collapsed pasted blocks cleanly.
 - **Easy to undo.** An insertion is one undo step; a replacement is two.
-- **Stays local.** Saved prompts never leave your OpenCode configuration; no titles or folders to manage.
+- **Clear about your data.** Saved prompts stay in your local OpenCode configuration, with no titles or folders to manage. `boom` sends your draft and session context to your active model, just like sending a message.
 
 ## Keys
 
@@ -80,6 +90,16 @@ Type three English letters or two Chinese characters to get suggestions, or appe
 
 The menu shows up to eight rows, with up to three preview rows per match. Conversation suggestions use all completed user and assistant messages in the current session, appearing as history pages load.
 
+## Compatibility
+
+| | Supported |
+| --- | --- |
+| OpenCode | 2.3.0 or later, below 3 (TUI only) |
+| OpenTUI | 0.8.4 or later, below 1 |
+| Tested on | Windows x64 (Windows Terminal) and Ubuntu 24.04 x64 (X11) |
+
+macOS is expected to work but has not been validated. See [VALIDATION.md](VALIDATION.md) for test coverage and known limitations.
+
 <details>
 <summary><b>Update or uninstall</b></summary>
 
@@ -98,7 +118,7 @@ cd packages/occo
 bun run build
 ```
 
-Run `npm pack @lyl-build/occo` instead to get `lyl-build-occo-0.3.0.tgz` with the same files—extract it and skip the build.
+Run `npm pack @lyl-build/occo` instead to get `lyl-build-occo-0.3.1.tgz` with the same plugin—extract it and skip the build.
 
 From the plugin directory (`packages/occo`, `node_modules/@lyl-build/occo`, or the extracted `package`), generate its configuration:
 
@@ -113,6 +133,6 @@ Add the file URL to `plugins` in your OpenCode configuration environment's `cli.
 ---
 
 <p align="center">
-  <a href="docs/usage.md">Usage details</a> · <a href="CONTRIBUTING.md">Contributing</a> · <a href="VALIDATION.md">Tests and limitations</a><br>
-  <a href="LICENSE">MIT License</a> · <a href="THIRD_PARTY_NOTICES.md">Third-party notices</a>
+  <a href="docs/usage.md">Usage details</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="CONTRIBUTING.md">Contributing</a> · <a href="VALIDATION.md">Tests and limitations</a><br>
+  <a href="docs/brand/README.md">Brand assets</a> · <a href="LICENSE">MIT License</a> · <a href="THIRD_PARTY_NOTICES.md">Third-party notices</a>
 </p>

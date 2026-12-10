@@ -33,7 +33,7 @@ Prefer inferred types, early returns, and small functions with clear responsibil
 
 ## Prepare release artifacts
 
-Keep the root and package copies of both READMEs (English and Simplified Chinese), their images, both usage guides, CONTRIBUTING, VALIDATION, LICENSE, and THIRD_PARTY_NOTICES identical. Update both languages when behavior or installation instructions change. Update `release-files.json` when adding public files.
+Package READMEs (English and Simplified Chinese) are generated from the root READMEs by `bun run readme`, which points their images at the release tag on GitHub; never edit them directly. Keep the root and package copies of both usage guides, CHANGELOG, CONTRIBUTING, VALIDATION, LICENSE, and THIRD_PARTY_NOTICES identical. Screenshots and brand assets live only in the root `docs/` directory and are not shipped in the npm package. Update both languages when behavior or installation instructions change. Update `release-files.json` when adding public files.
 
 From `packages/occo`:
 
@@ -42,7 +42,7 @@ bun run pack
 bun run release:source
 ```
 
-The first command builds the installable archive. The second checks its inventory, scans release contents for local paths, common credential formats, and non-default package registries, checks documentation copies, and creates a source archive using the explicit file list. Both archives are written to `artifacts/`. Review their contents before publishing; automated checks cannot identify every kind of sensitive information.
+The first command builds the installable archive. The second checks its inventory and its 300 KB size budget, scans release contents for local paths, common credential formats, and non-default package registries, checks documentation copies and generated package READMEs, and creates a source archive using the explicit file list. Both archives are written to `artifacts/`. Review their contents before publishing; automated checks cannot identify every kind of sensitive information.
 
 Retain the MIT license and third-party notices in every distribution.
 
@@ -50,7 +50,7 @@ Retain the MIT license and third-party notices in every distribution.
 
 Publishing to npm is automated by the `Release` GitHub Actions workflow, which runs when a tag matching `v*` is pushed:
 
-1. Update `version` in `packages/occo/package.json` and the archive name in both README languages, run the checks above plus `bun run pack` and `bun run release:source`, and fast-forward `main`.
+1. Move the changes under a dated heading in `CHANGELOG.md` (both copies). Update `version` in `packages/occo/package.json` and the archive name in both README languages, run `bun run readme` so package README image URLs point at the new tag, run the checks above plus `bun run pack` and `bun run release:source`, and fast-forward `main`.
 2. Tag the release commit as `vX.Y.Z` matching the package version and push the tag.
 3. CI reruns the gates on the tagged commit, verifies the tag matches the package version, and publishes to npm with provenance using the `NPM_TOKEN` repository secret (a granular npm access token).
 
@@ -68,7 +68,7 @@ On Windows, the command opens a separate Windows Terminal window with `pwsh.exe`
 
 On Windows, keep the demonstration window in the foreground while the command types into it. Only native window chrome, such as the title bar, is excluded. PNG files retain the original pixel dimensions and DPI metadata. Text is not redrawn, and the OpenCode layout is not cropped or rearranged.
 
-Each run uses a fresh configuration and data directory under `tmp/occo-readme-*`. It creates English and Chinese examples with three suggestions each: regression tests from a conversation table, and saved prompts with one-, two- and folded three-row previews. It checks source visibility, automatic menu opening and insertion without sending, then copies the four images to both documentation directories (pass `--no-copy` to `node script/integration.cjs --screenshots --no-copy` to inspect captures without overwriting `docs/`). It does not press F12 or change the clipboard, and closes the demonstration window when the run ends. Normal host tests keep their existing fixtures and directories.
+Each run uses a fresh configuration and data directory under `tmp/occo-readme-*`. It creates English and Chinese examples with three suggestions each: regression tests from a conversation table, and saved prompts with one-, two- and folded three-row previews. It checks source visibility, automatic menu opening and insertion without sending, then copies the images to the root `docs/` directory (pass `--no-copy` to `node script/integration.cjs --screenshots --no-copy` to inspect captures without overwriting `docs/`). It does not press F12 or change the clipboard, and closes the demonstration window when the run ends. Normal host tests keep their existing fixtures and directories.
 
 Review all four images before packaging, including the full interface and any visible paths. Runtime files and window measurements stay in the temporary directory.
 
@@ -80,4 +80,8 @@ The frame uses an 80px transparent margin, 10px padding, a 24px corner radius an
 
 The generator copies the original screenshot at its native size without clipping its corners. It checks every decoded pixel in the copied region, shadow falloff and transparent canvas edges. Review the results on light and dark backgrounds at full size and around 900px display width. To check existing display copies without rewriting them, run `bun script/frame-screenshots.ts --check`.
 
-README images use the `*-framed.png` files and link to the original PNGs. Keep both versions in the source and installable archives.
+README images use the `*-framed.png` files and link to the original PNGs. Keep both versions in the source archive; the npm package ships neither.
+
+## Brand assets
+
+Every file in `docs/brand` is generated by `script/brand.ts` from JetBrains Mono outlines and shared geometry. Edit the script, never the files, then run `bun run brand` from `packages/occo`. The script enforces WCAG contrast for every color pair it uses; `bun script/brand.ts --check` (run in CI) fails when a committed asset differs from the generator output. See [docs/brand/README.md](docs/brand/README.md) for usage rules.
