@@ -16,6 +16,7 @@ All notable changes to OCCO are documented here. The format follows [Keep a Chan
 - `script/brand.ts` generates every brand asset from JetBrains Mono outlines, enforces WCAG contrast, and verifies committed files in CI.
 - `script/readme.ts` generates the package READMEs from the root READMEs and verifies them in CI and release checks.
 - This changelog.
+- README screenshots tell one realistic debugging story: copying `file:line` locations from a review table, reusing code-review prompts, and rewriting a flaky-test draft with `boom`.
 
 ## [0.3.0] - 2026-12-09
 

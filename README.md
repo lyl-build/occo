@@ -39,15 +39,15 @@ Requires OpenCode 2.3.0 or later. No API keys or extra configuration: rewrites u
 
 ### 💬 Reuse the conversation
 
-Type a few characters from an earlier reply—even inside a Markdown table—to continue from the match to the end of that sentence or cell fragment. Code completes from the matched character to the end of its block.
+Type a few characters from an earlier reply—a file path, a table cell, a sentence or code—to continue from the match to the end of that fragment. No scrolling back, no mouse selection, no mistyped paths. Code completes from the matched character to the end of its block.
 
-[![Typing “Start with this: Add” offers three regression-test suggestions from the conversation table.](docs/conversation-en-framed.png)](docs/conversation-en.png)
+[![In a session about double charges, typing “Patch the retry in src” offers the three file:line locations from the agent's review table.](docs/conversation-en-framed.png)](docs/conversation-en.png)
 
 ### ⭐ Reuse your prompts
 
-Save prompts you reuse often. Next time, type the first few letters to autocomplete the full prompt.
+Save the prompts you keep rewriting—review checklists, release steps, house rules. Next time, type the first few letters to insert the full prompt.
 
-[![Typing “review” offers three saved prompts with single-line, multiline and folded previews.](docs/library-en-framed.png)](docs/library-en.png)
+[![Typing “review” offers three saved code-review prompts with single-line, two-line and folded four-line previews.](docs/library-en-framed.png)](docs/library-en.png)
 
 ### ✨ Rewrite with `boom`
 
@@ -57,11 +57,11 @@ Write a rough draft and append `boom` after a space or newline to pin three rewr
 - **🔥 Deeper, not bigger** *(from `@felixrieseberg`)* — Raw sources, real tools & outside checks without expanding scope.
 - **🚀 Unreal, yet provable** *(from `@poteto`)* — 10x–100x leaps, radical cuts, property tests & formal invariants.
 
-[![Typing a rough draft ending in “boom” pins ✨ Clarify & structure, 🔥 Deeper, not bigger and 🚀 Unreal, yet provable at the top of the menu.](docs/optimize-en-framed.png)](docs/optimize-en.png)
+[![A rough draft about a flaky checkout test ends in “boom”; the menu pins ✨ Clarify & structure, 🔥 Deeper, not bigger and 🚀 Unreal, yet provable.](docs/optimize-en-framed.png)](docs/optimize-en.png)
 
 Results open in a preview dialog—never auto-sent—where you can press <kbd>Enter</kbd> to replace the draft, <kbd>Ctrl</kbd>+<kbd>E</kbd> to edit inline (<kbd>Ctrl</kbd>+<kbd>R</kbd> to replace), <kbd>Ctrl</kbd>+<kbd>S</kbd> to save to the library, or <kbd>Esc</kbd> to discard.
 
-[![The centered preview dialog shows the rewritten prompt with Discard, Edit, Save and Replace actions.](docs/optimize-preview-en-framed.png)](docs/optimize-preview-en.png)
+[![The Deeper, not bigger preview turns the draft into three verifiable steps: await the mock, grep for other sleeps, run the spec 200 times. Discard, Edit, Save and Replace actions sit below.](docs/optimize-preview-en-framed.png)](docs/optimize-preview-en.png)
 
 ## Why OCCO
 

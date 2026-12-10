@@ -104,18 +104,18 @@ const useOptimizeServer =
 let failOnceCount = 0
 const optimizeRequests = []
 const enOptimizeOutput = [
-  "Audit raw retry-queue timers to fix races between overlapping saves:",
+  "Make checkout.spec.ts deterministic instead of raising its timeout:",
   "",
-  "1. Trace every schedule, cancel, and timer callback path in source.",
-  "2. Guard callbacks with a monotonic generation token for stale runs.",
-  "3. Verify overlapping saves, late errors, and teardown via fake timers.",
+  "1. Await the payment mock's promise instead of the fixed 500 ms sleep.",
+  "2. Grep test/ for other fixed sleeps; list each with file:line.",
+  "3. Prove it: run the spec 200× with --repeat-each, before and after.",
 ].join("\n")
 const zhOptimizeOutput = [
-  "直接审计重试队列定时器源码，消除连续保存竞态：",
+  "让 checkout.spec.ts 变得确定，而不是调大超时：",
   "",
-  "1. 梳理每次入队、取消与回调路径，排查残留定时器。",
-  "2. 引入单调请求代际标识，确保过期回调直接空操作。",
-  "3. 用虚拟时钟验证并发保存、延迟失败与退出清理边界。",
+  "1. 等待支付 mock 的 Promise，替换固定的 500 ms 等待。",
+  "2. 在 test/ 中搜索其他固定等待，逐个列出文件和行号。",
+  "3. 用 --repeat-each 将该用例跑 200 次，对比修改前后。",
 ].join("\n")
 const optimizeServer = useOptimizeServer
   ? http.createServer((req, res) => {
@@ -138,9 +138,9 @@ const optimizeServer = useOptimizeServer
             return
           }
           const content =
-            screenshots && raw.includes("帮我改下重试队列竞态")
+            screenshots && raw.includes("不稳定的结账测试")
               ? `<analysis>Hidden step 1-4 analysis</analysis>\n<rewritten_prompt>${zhOptimizeOutput}</rewritten_prompt>`
-              : screenshots && raw.includes("fix the retry queue race")
+              : screenshots && raw.includes("fix the flaky checkout test")
                 ? `<analysis>Hidden step 1-4 analysis</analysis>\n<rewritten_prompt>${enOptimizeOutput}</rewritten_prompt>`
                 : raw.includes("deeper—not broader")
                   ? "<analysis>Hidden step 1-4 analysis</analysis>\n<rewritten_prompt>Deepened prompt output</rewritten_prompt>"
@@ -502,62 +502,73 @@ async function main() {
     const examples = [
       {
         language: "en",
-        question: "How can we stop duplicate saves?",
-        cases: ["Repeat", "Retry", "Next"],
-        tasks: ["Add a test for double clicks.", "Add a test for failed retries.", "Add a test for the next save."],
-        prefix: "Start with this: ",
-        query: "Add",
-        prompts: [
-          "Review bugs and missing tests.",
-          "Review the public interfaces.\nCheck inputs, outputs and errors.",
-          "Review the error paths.\nCheck failures and retries.\nFind missing test coverage.\nSuggest fixes and tests.",
+        session: "Investigate double charges",
+        question: "Why are some customers charged twice at checkout?",
+        header: ["Location", "Cause"],
+        rows: [
+          ["`src/payments/charge.ts:88`", "Retry re-sends the charge without an idempotency key"],
+          ["`src/api/checkout.ts:41`", "Handler accepts duplicate POSTs"],
+          ["`src/ui/PayButton.tsx:23`", "Button stays enabled while the request is pending"],
         ],
-        context: "The Save guard is ready. What next?",
-        response: "Check error handling and retries.\n\nThen add focused tests.",
+        suggestions: ["src/payments/charge.ts:88", "src/api/checkout.ts:41", "src/ui/PayButton.tsx:23"],
+        prefix: "Patch the retry in ",
+        query: "src",
+        prompts: [
+          "Review the staged diff for bugs, races and missing tests. Cite file:line.",
+          "Review public API changes.\nFlag anything breaking and draft the CHANGELOG entry.",
+          "Review like a staff engineer:\n1. Correctness, races and edge cases\n2. Naming and API surface\n3. Missing tests, as concrete cases",
+        ],
+        librarySession: "Ship the charge fix",
+        context: "Idempotency keys are in and tests pass. What's next?",
+        response: "Do a last pass over the diff before you open the PR.\n\nThen update the changelog.",
         savedQuery: "review",
-        optimizeSession: "Refactor retry logic",
-        optimizeQuestion: "Why do duplicate retries still slip through?",
-        optimizeAnswer: "The backoff timer isn't cancelled when a new save starts.\n\nWe can refactor the retry queue next.",
-        optimizeDraft: "fix the retry queue race so new saves cancel old timers also check edge cases and tests boom",
-        optimizeFirstLine: "Audit raw retry-queue timers",
+        optimizeSession: "Fix flaky checkout test",
+        optimizeQuestion: "Why does checkout.spec.ts fail about 1 in 20 runs on CI?",
+        optimizeAnswer:
+          "It waits a fixed 500 ms for the payment mock, which sometimes answers after 600 ms on CI runners.\n\nRaising the timeout would only hide it.",
+        optimizeDraft: "fix the flaky checkout test, the sleep thing, dont just bump the timeout, other tests too? boom",
+        optimizeFirstLine: "Make checkout.spec.ts deterministic",
         optimizeOutput: enOptimizeOutput,
       },
       {
         language: "zh",
-        question: "如何避免重复保存？",
-        cases: ["连点", "重试", "再保存"],
-        tasks: ["补一个重复点击的回归测试。", "补一个失败重试的回归测试。", "补一个再次保存的回归测试。"],
-        prefix: "先做这个：",
-        query: "补一个",
-        prompts: [
-          "审查缺陷和遗漏测试。",
-          "审查公共接口。\n检查参数、返回值和错误处理。",
-          "审查异常处理。\n检查失败、重试和清理。\n找出遗漏的回归测试。\n给出修复建议和测试。",
+        session: "排查重复扣款",
+        question: "为什么有用户结账时被扣了两次款？",
+        header: ["位置", "原因"],
+        rows: [
+          ["`src/payments/charge.ts:88`", "重试时未携带幂等键，重复发起扣款"],
+          ["`src/api/checkout.ts:41`", "接口没有拒绝重复的 POST 请求"],
+          ["`src/ui/PayButton.tsx:23`", "请求进行中按钮仍可点击"],
         ],
-        context: "保存防重逻辑已完成，下一步做什么？",
-        response: "重点检查异常处理和失败重试。\n\n再补充对应的测试。",
+        suggestions: ["src/payments/charge.ts:88", "src/api/checkout.ts:41", "src/ui/PayButton.tsx:23"],
+        prefix: "先修重试问题：",
+        query: "src",
+        prompts: [
+          "审查暂存区改动，找出缺陷、竞态和遗漏的测试，并标注文件和行号。",
+          "审查公共 API 变更。\n标出破坏性改动，并起草 CHANGELOG 条目。",
+          "像资深工程师一样审查：\n1. 正确性、竞态与边界情况\n2. 命名与 API 设计\n3. 缺失的测试，给出具体用例",
+        ],
+        librarySession: "发布扣款修复",
+        context: "幂等键已加上，测试也通过了，下一步？",
+        response: "开 PR 前先把改动过一遍。\n\n然后更新 CHANGELOG。",
         savedQuery: "审查",
-        optimizeSession: "重构重试逻辑",
-        optimizeQuestion: "为什么重复重试还是会漏过去？",
-        optimizeAnswer: "新的保存开始时没有取消旧的退避计时器。\n\n下一步可以重构重试队列。",
-        optimizeDraft: "帮我改下重试队列竞态，新保存进来取消旧定时器，顺便看看边界情况补下测试 boom",
-        optimizeFirstLine: "直接审计重试队列定时器源码",
+        optimizeSession: "修复不稳定的结账测试",
+        optimizeQuestion: "为什么 checkout.spec.ts 在 CI 上大约每 20 次失败一次？",
+        optimizeAnswer: "它固定等待支付 mock 500 ms，而 CI 机器上 mock 有时 600 ms 才返回。\n\n调大超时只会掩盖问题。",
+        optimizeDraft: "修下那个不稳定的结账测试，就是 sleep 那块，别光调大超时，其他测试是不是也这样 boom",
+        optimizeFirstLine: "让 checkout.spec.ts 变得确定",
         optimizeOutput: zhOptimizeOutput,
       },
     ]
     for (const example of examples) {
       for (const prompt of (await command("inspect")).prompts) await command("remove", { id: prompt.id })
-      await command("session", {
-        text: example.language === "en" ? "Fix duplicate submissions" : "修复重复提交",
-      })
+      await command("session", { text: example.session })
       await sleep(400)
       await command("conversation", {
         question: example.question,
-        text: [
-          example.language === "en" ? "| Case | Test |" : "| 场景 | 回归测试 |",
-          "| --- | --- |",
-          ...example.tasks.map((task, index) => `| ${example.cases[index]} | ${task} |`),
-        ].join("\n"),
+        text: [example.header, example.header.map(() => "---"), ...example.rows]
+          .map((row) => `| ${row.join(" | ")} |`)
+          .join("\n"),
       })
       await command("onlyTab")
       await sleep(3500)
@@ -576,28 +587,26 @@ async function main() {
         conversation.layout.find((menu) => menu.visible).rows.map((row) => row.height),
         [1, 1, 1],
       )
-      for (const task of example.tasks) assert.ok(conversation.frame.includes(`💬 ${task}`))
+      for (const suggestion of example.suggestions) assert.ok(conversation.frame.includes(`💬 ${suggestion}`))
       assert.match(conversation.frame, /1\/3/)
       assert.ok(!conversation.frame.includes("⭐"))
       const transcript = conversation.frame.split("\n").slice(1, conversation.layout[0].y).join("\n")
       assert.ok(transcript.includes(example.question))
-      for (const task of example.tasks)
-        assert.ok(transcript.includes(task), "All three source suggestions remain visible")
+      for (const suggestion of example.suggestions)
+        assert.ok(transcript.includes(suggestion), "All three source suggestions remain visible")
       assert.equal(conversation.editors.find((editor) => editor.focused).text, example.prefix + example.query)
       assertSuggestionColors(conversation)
       child.write("\r")
       assert.equal(
         (await capture(`conversation-${example.language}-inserted`)).editors.find((editor) => editor.focused).text,
-        example.prefix + example.tasks[0],
+        example.prefix + example.suggestions[0],
       )
       assert.deepEqual(
         (await command("messages")).map((message) => message.id),
         before.map((message) => message.id),
       )
 
-      await command("session", {
-        text: example.language === "en" ? "Review changes" : "审查改动",
-      })
+      await command("session", { text: example.librarySession })
       await command("conversation", { question: example.context, text: example.response })
       await command("onlyTab")
       await sleep(400)
